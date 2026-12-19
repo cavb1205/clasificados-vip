@@ -500,7 +500,8 @@ class AvatarTests(APITestCase):
         )
         response = self.client.get(public_url)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response["Cache-Control"], "private, no-store, max-age=0")
+        # Avatar público: caché corta en el navegador (core/thumbnails.py).
+        self.assertEqual(response["Cache-Control"], "private, max-age=300")
 
         self.profile.is_suspended = True
         self.profile.save(update_fields=["is_suspended"])

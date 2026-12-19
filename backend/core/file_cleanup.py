@@ -7,10 +7,14 @@ from django.db import transaction
 
 
 def _delete_file(storage, name: str, field_name: str, logger: logging.Logger) -> None:
+    from core.thumbnails import delete_thumbnail
+
     try:
         storage.delete(name)
     except Exception:
         logger.exception("No se pudo eliminar el archivo del campo %s", field_name)
+    # Miniatura derivada (si se generó alguna vez): no debe quedar huérfana.
+    delete_thumbnail(storage, name)
 
 
 def delete_storage_file_after_commit(

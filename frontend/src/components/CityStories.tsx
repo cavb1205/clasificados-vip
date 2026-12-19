@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { thumbUrl } from "@/lib/media";
 import { Viewer } from "./StoriesStrip";
 import type { Story } from "@/lib/types";
 
@@ -43,7 +44,7 @@ export function CityStories({ models }: { models: CityStoryModel[] }) {
               <span className="relative m-[3px] block h-16 w-16 overflow-hidden rounded-full border-2 border-neutral-950">
                 {m.cover_photo && (
                   <Image
-                    src={m.cover_photo}
+                    src={thumbUrl(m.cover_photo)!}
                     alt=""
                     width={64}
                     height={64}

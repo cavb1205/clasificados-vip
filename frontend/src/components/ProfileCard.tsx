@@ -4,6 +4,7 @@ import { BadgeCheck, MapPin, Sparkles } from "lucide-react";
 import type { PublicProfile } from "@/lib/types";
 import { FavoriteHeart } from "@/components/FavoriteHeart";
 import { Stars } from "@/components/Stars";
+import { thumbUrl } from "@/lib/media";
 
 /**
  * Tarjeta de perfil: la foto es la protagonista y los datos clave (nombre,
@@ -35,7 +36,7 @@ export function ProfileCard({
         <div className="relative aspect-[3/4] overflow-hidden">
           {profile.cover_photo ? (
             <Image
-              src={profile.cover_photo}
+              src={thumbUrl(profile.cover_photo)!}
               alt={profile.stage_name}
               fill
               unoptimized

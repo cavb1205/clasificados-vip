@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { Lightbox } from "@/components/PhotoGallery";
+import { thumbUrl } from "@/lib/media";
 
 /** Avatar circular del perfil; al tocarlo se ve a tamaño completo (lightbox). */
 export function AvatarView({ src, alt }: { src: string; alt: string }) {
@@ -16,7 +17,7 @@ export function AvatarView({ src, alt }: { src: string; alt: string }) {
         className="shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-pink-500"
       >
         <Image
-          src={src}
+          src={thumbUrl(src)!}
           alt={alt}
           width={88}
           height={88}

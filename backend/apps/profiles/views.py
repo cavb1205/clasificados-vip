@@ -20,6 +20,7 @@ from apps.audit.models import log_action
 from apps.publications.models import Publication
 from apps.reviews.models import Review
 from core.file_cleanup import delete_storage_file_after_commit
+from core.thumbnails import public_image_response
 from core.pagination import AdminPagination
 from core.permissions import IsModel, IsModerator
 from core.request_validation import request_text
@@ -282,7 +283,7 @@ class PublicProfileAvatarFileView(APIView):
         profile = get_object_or_404(
             ModelProfile.objects.publicly_visible().distinct(), slug=slug
         )
-        return _private_file_response(profile.avatar)
+        return public_image_response(profile.avatar, request)
 
 
 class AdminProfileAvatarFileView(generics.GenericAPIView):

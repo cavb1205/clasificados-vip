@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ChevronLeft, ChevronRight, Play, X } from "lucide-react";
+import { thumbUrl } from "@/lib/media";
 
 type Item = { type: "photo" | "video"; url: string };
 
@@ -41,7 +42,8 @@ export function PhotoGallery({
           >
             {it.type === "photo" ? (
               <Image
-                src={it.url}
+                // La portada (2×2) usa el original; el resto, la miniatura liviana.
+                src={i === 0 ? it.url : thumbUrl(it.url)!}
                 alt={`${alt} foto ${i + 1}`}
                 width={600}
                 height={800}

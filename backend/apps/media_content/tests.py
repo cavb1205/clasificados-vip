@@ -204,7 +204,8 @@ class PrivateMediaFileTests(TestCase):
         public_url = reverse("api:media_content:public-file", args=[self.media.pk])
         response = self.api.get(public_url)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response["Cache-Control"], "private, no-store, max-age=0")
+        # Público: caché corta en el navegador (ver core/thumbnails.py).
+        self.assertEqual(response["Cache-Control"], "private, max-age=300")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
 
         detail = self.api.get(
@@ -213,10 +214,10 @@ class PrivateMediaFileTests(TestCase):
         self.assertIn(public_url, detail.data["photos"][0])
 
         self.api.force_authenticate(self.model_user)
-        self.assertEqual(
-            self.api.get(reverse("api:media_content:my-file", args=[self.media.pk])).status_code,
-            200,
-        )
+        own = self.api.get(reverse("api:media_content:my-file", args=[self.media.pk]))
+        self.assertEqual(own.status_code, 200)
+        # Los endpoints del panel siguen sin caché.
+        self.assertEqual(own["Cache-Control"], "private, no-store, max-age=0")
 
         self.api.force_authenticate(self.admin)
         self.assertEqual(
@@ -304,3 +305,61 @@ class FeaturedMediaLimitTests(TestCase):
         max_photos, max_videos = profile_media_limits(self.profile)
         self.assertEqual(max_photos, 10)
         self.assertEqual(max_videos, 2)
+
+
+class PublicThumbnailTests(TestCase):
+    def setUp(self):
+        user = User.objects.create_user(
+            username="thumb-model", email="thumb@example.com", password="x", role="model"
+        )
+        self.profile = ModelProfile.objects.create(
+            user=user, stage_name="Thumb", age=25,
+            verification_status=ModelProfile.VerificationStatus.VERIFIED,
+            verified_at=timezone.now(),
+        )
+        buffer = BytesIO()
+        Image.new("RGB", (1200, 1600), (200, 120, 90)).save(buffer, format="JPEG")
+        self.media = MediaContent(profile=self.profile, media_type="photo")
+        self.media.file.save("thumb-src.jpg", ContentFile(buffer.getvalue()), save=True)
+        self.url = reverse("api:media_content:public-file", args=[self.media.pk])
+        self.api = APIClient()
+
+    def tearDown(self):
+        from core.thumbnails import thumbnail_name
+
+        storage = self.media.file.storage
+        for name in (self.media.file.name, thumbnail_name(self.media.file.name)):
+            if storage.exists(name):
+                storage.delete(name)
+
+    def test_thumb_is_smaller_webp_and_cached(self):
+        from core.thumbnails import THUMB_WIDTH, thumbnail_name
+
+        response = self.api.get(self.url + "?size=thumb")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/webp")
+        self.assertEqual(response["Cache-Control"], "private, max-age=300")
+        thumb = Image.open(BytesIO(b"".join(response.streaming_content)))
+        self.assertEqual(thumb.format, "WEBP")
+        self.assertEqual(thumb.width, THUMB_WIDTH)
+        self.assertTrue(self.media.file.storage.exists(thumbnail_name(self.media.file.name)))
+
+        # Sin ?size se sigue sirviendo el original.
+        original = self.api.get(self.url)
+        self.assertEqual(original["Content-Type"], "image/jpeg")
+
+    def test_hidden_photo_thumb_is_not_public(self):
+        self.media.is_hidden = True
+        self.media.save(update_fields=["is_hidden"])
+        self.assertEqual(self.api.get(self.url + "?size=thumb").status_code, 404)
+
+    def test_deleting_media_removes_thumbnail(self):
+        from core.thumbnails import thumbnail_name
+
+        self.api.get(self.url + "?size=thumb")
+        storage = self.media.file.storage
+        thumb = thumbnail_name(self.media.file.name)
+        self.assertTrue(storage.exists(thumb))
+        with self.captureOnCommitCallbacks(execute=True):
+            MediaContent.objects.get(pk=self.media.pk).delete()
+        self.assertFalse(storage.exists(thumb))

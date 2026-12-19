@@ -12,6 +12,7 @@ from apps.audit.models import log_action
 from apps.notifications.models import notify_user
 from apps.profiles.models import ModelProfile
 from core.permissions import IsModerator, IsModel
+from core.thumbnails import public_image_response
 from .models import MediaContent, profile_media_limits
 from .serializers import MediaContentSerializer, MediaReorderSerializer
 
@@ -113,7 +114,7 @@ class PublicMediaFileView(APIView):
         ).values_list("pk", flat=True)[:limit]
         if item.pk not in allowed_ids:
             raise Http404
-        return _private_file_response(item.file)
+        return public_image_response(item.file, request)
 
 
 class MyMediaFileView(APIView):
