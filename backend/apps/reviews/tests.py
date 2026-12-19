@@ -146,3 +146,17 @@ class ModelReviewReplyReportTests(APITestCase):
             {"reply": "x"}, format="json",
         )
         self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
+
+
+class PublicReviewMaskingTests(ModelReviewReplyReportTests):
+    def test_public_listing_masks_client_username(self):
+        pub = self.client.get(reverse("api:reviews:list", args=[self.profile.slug]))
+        self.assertEqual(pub.data[0]["client_username"], "cl***1")
+        self.assertNotIn("cliente1", str(pub.data))
+
+    def test_mask_username_short_and_empty(self):
+        from .serializers import mask_username
+
+        self.assertEqual(mask_username("ana"), "a***")
+        self.assertEqual(mask_username(""), "Cliente")
+        self.assertEqual(mask_username("camilo"), "ca***o")

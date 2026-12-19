@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getAllPopulatedCities } from "@/lib/api";
 import { CityPicker } from "@/components/CityPicker";
 import { DEFAULT_GENDER_SLUG } from "@/lib/types";
+import { JsonLd } from "@/components/JsonLd";
+import { websiteJsonLd } from "@/lib/seo";
 
 // La portada se regenera periódicamente; si el backend no está disponible
 // durante el build o una regeneración, mostramos el estado vacío y reintentamos
@@ -20,6 +22,7 @@ export default async function HomePage() {
 
   return (
     <div>
+      <JsonLd id="website-jsonld" data={websiteJsonLd()} />
       <section className="mb-8 text-center sm:text-left">
         <h1 className="font-display text-4xl font-semibold tracking-tight sm:text-5xl">
           <span className="mr-2 align-middle text-vip" aria-hidden>✦</span>

@@ -145,6 +145,12 @@ body {
   }
 }
 
+/* Visitante que ya confirmó su edad: el aviso 18+ no se pinta ni un instante
+   (ver AGE_GATE_BOOTSTRAP en src/lib/age-gate.ts). */
+html[data-age-ok] .age-gate {
+  display: none;
+}
+
 .skip-link {
   position: fixed;
   left: 1rem;

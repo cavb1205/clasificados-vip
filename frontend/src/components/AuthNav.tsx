@@ -116,7 +116,7 @@ export function AuthNav() {
       </Link>
       <Link
         href="/registro"
-        className="rounded-full bg-pink-600 px-4 py-1.5 font-medium hover:bg-pink-500"
+        className="rounded-full btn-gold px-4 py-1.5 font-medium"
       >
         Publicar
       </Link>

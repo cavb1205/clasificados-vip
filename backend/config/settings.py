@@ -206,8 +206,8 @@ REST_FRAMEWORK = {
         "rest_framework.permissions.IsAuthenticated",
     ),
     "DEFAULT_THROTTLE_CLASSES": (
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
+        "core.throttling.InternalAwareAnonRateThrottle",
+        "core.throttling.InternalAwareUserRateThrottle",
     ),
     "DEFAULT_THROTTLE_RATES": {
         "anon": "60/min",
@@ -247,6 +247,10 @@ CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "http://localhost:3000")
 
 # URL pública del frontend (para componer links absolutos en emails como el de
 # recuperación de contraseña).
+# Secreto compartido con el frontend (SSR) para no consumir el cupo anónimo
+# global desde las IPs de Vercel. Vacío = sin excepción (comportamiento previo).
+INTERNAL_API_TOKEN = os.getenv("INTERNAL_API_TOKEN", "")
+
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000")
 
 # Versiones de los avisos presentados y aceptados en el registro/KYC.

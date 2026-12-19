@@ -9,6 +9,8 @@ import { SupportButton } from "@/components/SupportButton";
 import { LegalAcceptanceRedirect } from "@/components/LegalAcceptanceRedirect";
 import { Analytics } from "@vercel/analytics/next";
 import { SITE_URL } from "@/lib/site";
+import { AGE_GATE_BOOTSTRAP } from "@/lib/age-gate";
+import { DEFAULT_OG_IMAGE } from "@/lib/seo";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -23,8 +25,9 @@ export const metadata: Metadata = {
     siteName: "PortalVip Chile",
     locale: "es_CL",
     type: "website",
+    images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: "PortalVip Chile" }],
   },
-  twitter: { card: "summary_large_image" },
+  twitter: { card: "summary_large_image", images: [DEFAULT_OG_IMAGE] },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -33,7 +36,12 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       lang="es-CL"
       className="h-full antialiased"
       style={{ colorScheme: "dark" }}
+      // El script de abajo agrega data-age-ok antes de hidratar.
+      suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: AGE_GATE_BOOTSTRAP }} />
+      </head>
       <body className="min-h-full flex flex-col bg-neutral-950 text-neutral-100">
         <AgeGate />
         <LegalAcceptanceRedirect />

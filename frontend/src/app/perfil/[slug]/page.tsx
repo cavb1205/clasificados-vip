@@ -10,7 +10,8 @@ import { ProfileTracker } from "@/components/ProfileTracker";
 import { AvatarView } from "@/components/AvatarView";
 import { ReviewForm } from "@/components/ReviewForm";
 import { DEFAULT_GENDER_SLUG } from "@/lib/types";
-import { serializeJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, DEFAULT_OG_IMAGE, serializeJsonLd } from "@/lib/seo";
+import { JsonLd } from "@/components/JsonLd";
 
 const GENDER_LABEL: Record<string, string> = { female: "Mujer", trans: "Trans", male: "Hombre" };
 
@@ -47,6 +48,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const profile = await getProfile(slug);
   if (!profile) return { title: "Perfil no encontrado" };
   const place = profile.city ? `${profile.city.name}, ${profile.city.region.name}` : "Chile";
+  const image = profile.cover_photo ?? DEFAULT_OG_IMAGE;
   return {
     title: `${profile.stage_name} — ${place}`,
     description: profile.description?.slice(0, 155) || `Perfil publicado en ${place}; identidad de la anunciante revisada.`,
@@ -54,8 +56,9 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     openGraph: {
       title: profile.stage_name,
       description: profile.description,
-      images: profile.cover_photo ? [profile.cover_photo] : undefined,
+      images: [image],
     },
+    twitter: { card: "summary_large_image", images: [image] },
   };
 }
 
@@ -101,6 +104,18 @@ export default async function ProfilePage({ params }: { params: Params }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
+
+      {cityHref && (
+        <JsonLd
+          id="breadcrumb-jsonld"
+          data={breadcrumbJsonLd([
+            { name: "Chile", path: "/" },
+            { name: profile.city!.region.name, path: `/chile/${profile.city!.region.slug}` },
+            { name: profile.city!.name, path: cityHref },
+            { name: profile.stage_name, path: `/perfil/${slug}` },
+          ])}
+        />
+      )}
 
       {/* Back + breadcrumb. En móvil predomina el "Volver", en desktop el rastro. */}
       <nav className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">

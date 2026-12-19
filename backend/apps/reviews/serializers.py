@@ -52,8 +52,25 @@ class MyReviewSerializer(serializers.ModelSerializer):
         fields = ["id", "profile_slug", "stage_name", "rating", "comment", "status", "created_at"]
 
 
+def mask_username(username: str) -> str:
+    """Enmascara el usuario del cliente en reseñas públicas (discreción).
+
+    "camilo" → "ca***o"; nombres cortos conservan solo la primera letra.
+    """
+    name = (username or "").strip()
+    if not name:
+        return "Cliente"
+    if len(name) <= 3:
+        return f"{name[0]}***"
+    return f"{name[:2]}***{name[-1]}"
+
+
 class PublicReviewSerializer(serializers.ModelSerializer):
-    client_username = serializers.CharField(source="client.username", read_only=True)
+    # El usuario real nunca sale en la API pública: solo una versión enmascarada.
+    client_username = serializers.SerializerMethodField()
+
+    def get_client_username(self, obj):
+        return mask_username(obj.client.username)
 
     class Meta:
         model = Review

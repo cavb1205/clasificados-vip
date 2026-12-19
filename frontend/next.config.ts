@@ -6,6 +6,19 @@ if (isDev) scriptSources.push("'unsafe-eval'");
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  async redirects() {
+    return [
+      // La URL canónica de una comuna lleva el género "todos". Redirigir aquí
+      // (y no en la página) da un 308 HTTP real: desde la página, el streaming
+      // lo convertía en un 200 con <meta refresh>, peor para los buscadores.
+      // Los query params (filtros) se conservan solos.
+      {
+        source: "/chile/:region/:city",
+        destination: "/chile/:region/:city/todos",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

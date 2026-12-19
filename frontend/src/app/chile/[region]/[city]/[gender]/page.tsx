@@ -14,6 +14,8 @@ import { CityStories } from "@/components/CityStories";
 import { FiltersDrawer } from "@/components/FiltersDrawer";
 import { GenderTabs } from "@/components/GenderTabs";
 import { CityPicker } from "@/components/CityPicker";
+import { JsonLd } from "@/components/JsonLd";
+import { breadcrumbJsonLd } from "@/lib/seo";
 import { positivePage } from "@/lib/navigation";
 import {
   CATEGORY_LABEL,
@@ -52,7 +54,14 @@ export async function generateMetadata({
   const { region, city, gender } = await params;
   if (!isGenderSlug(gender)) return {};
   const queryParams = await searchParams;
-  const cityName = (await getCities(region).catch(() => [])).find((item) => item.slug === city)?.name ?? titleize(city);
+  const [regionCities, populated] = await Promise.all([
+    getCities(region).catch(() => []),
+    getAllPopulatedCities().catch(() => null),
+  ]);
+  const cityName = regionCities.find((item) => item.slug === city)?.name ?? titleize(city);
+  // Comuna sin anuncios = página vacía: fuera del índice (si la consulta falla,
+  // no decidimos nada y queda indexable).
+  const isEmpty = populated !== null && !populated.some((c) => c.slug === city && c.region.slug === region);
   const title =
     gender === "todos"
       ? `Anuncios en ${cityName}`
@@ -65,8 +74,10 @@ export async function generateMetadata({
     title,
     description,
     alternates: { canonical: `/chile/${region}/${city}/${gender}` },
-    // Las variantes filtradas/paginadas no deben competir con la URL canónica.
-    robots: Object.keys(queryParams).length > 0 ? { index: false, follow: true } : undefined,
+    // Las variantes filtradas/paginadas no deben competir con la URL canónica,
+    // y una comuna vacía no aporta contenido.
+    robots:
+      isEmpty || Object.keys(queryParams).length > 0 ? { index: false, follow: true } : undefined,
   };
 }
 
@@ -142,6 +153,14 @@ export default async function CityPage({
 
   return (
     <>
+      <JsonLd
+        id="breadcrumb-jsonld"
+        data={breadcrumbJsonLd([
+          { name: "Chile", path: "/" },
+          { name: regionName, path: `/chile/${region}` },
+          { name: cityName, path: `/chile/${region}/${city}/todos` },
+        ])}
+      />
       {/* Header siempre primero (en mobile y desktop). */}
       <div className="mb-4">
         <p className="text-sm text-neutral-500">
@@ -312,7 +331,7 @@ export default async function CityPage({
         {data.results.length === 0 ? (
           <p className="text-neutral-400">No hay perfiles que coincidan con los filtros.</p>
         ) : (
-          <ul className="grid grid-cols-2 gap-3 sm:gap-4">
+          <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
             {data.results.map((p) => (
               <li key={p.slug}>
                 <ProfileCard profile={p} />

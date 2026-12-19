@@ -20,12 +20,23 @@ import { notFound } from "next/navigation";
 const API_URL = process.env.API_URL ?? "http://localhost:8000/api/v1";
 const SERVER_REQUEST_TIMEOUT_MS = 10_000;
 
+/**
+ * Cabecera con el secreto compartido SSR→backend. Este módulo solo corre en el
+ * servidor (la variable no lleva NEXT_PUBLIC_, nunca llega al navegador). Con
+ * ella el backend no cuenta estas peticiones en el cupo anónimo por IP: todo el
+ * SSR sale desde pocas IPs de Vercel y, sin esto, se bloquearía con tráfico real.
+ */
+const INTERNAL_HEADERS: HeadersInit = process.env.INTERNAL_API_TOKEN
+  ? { "X-Internal-Token": process.env.INTERNAL_API_TOKEN }
+  : {};
+
 async function getJSON<T>(path: string, revalidate = 60): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), SERVER_REQUEST_TIMEOUT_MS);
   try {
     const res = await fetch(`${API_URL}${path}`, {
       next: { revalidate },
+      headers: INTERNAL_HEADERS,
       signal: controller.signal,
     });
     if (res.status === 404) notFound();
@@ -124,6 +135,7 @@ export const getProfile = cache(async (slug: string): Promise<PublicProfile | nu
   try {
     const res = await fetch(`${API_URL}/profiles/${encodeURIComponent(slug)}/`, {
       cache: "no-store",
+      headers: INTERNAL_HEADERS,
       signal: controller.signal,
     });
     if (res.status === 404) return null;

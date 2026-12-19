@@ -3,8 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-
-const KEY = "age_verified";
+import { AGE_GATE_KEY as KEY } from "@/lib/age-gate";
 
 /** Verificación 18+ obligatoria. Bloquea el contenido hasta que se confirme. */
 export function AgeGate() {
@@ -56,7 +55,7 @@ export function AgeGate() {
   if (confirmed === true || isLegalPage) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-6" role="presentation">
+    <div className="age-gate fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-6" role="presentation">
       <div
         ref={dialogRef}
         className="max-w-md rounded-2xl border border-neutral-800 bg-neutral-900 p-8 text-center"

@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { permanentRedirect } from "next/navigation";
 import { DEFAULT_GENDER_SLUG } from "@/lib/types";
 
 type Params = Promise<{ region: string; city: string }>;
@@ -25,5 +25,6 @@ export default async function CityRedirect({
     else if (v !== undefined) usp.set(k, v);
   }
   const qs = usp.toString();
-  redirect(`/chile/${region}/${city}/${DEFAULT_GENDER_SLUG}${qs ? `?${qs}` : ""}`);
+  // 308: la URL canónica de la comuna es la de género "todos".
+  permanentRedirect(`/chile/${region}/${city}/${DEFAULT_GENDER_SLUG}${qs ? `?${qs}` : ""}`);
 }
