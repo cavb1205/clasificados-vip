@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BadgeCheck, Gift, Link2, ShieldCheck, Star, Wallet } from "lucide-react";
 import { RefCapture } from "@/components/RefCapture";
 
 export const metadata: Metadata = {
@@ -17,13 +18,13 @@ const STEPS = [
 ];
 
 const PERKS = [
-  ["🎁", "Primer mes gratis", "Sin tarjeta. Pruébalo sin arriesgar nada."],
-  ["✅", "Verificación real", "Tu perfil genera confianza → mejores clientes, menos perdedores de tiempo."],
-  ["💸", "Precio justo", "Muy por debajo de los portales que cobran $50.000–$90.000. Desde $6.000/semana."],
-  ["🛡️", "Anti-robo", "Marca de agua en fotos y videos; metadata/ubicación eliminada por tu seguridad."],
-  ["🔗", "Tú traes a tus clientes", "Link y QR para compartir en WhatsApp, X e Instagram."],
-  ["⭐", "Founding member", "Sé de las primeras y obtén beneficios de lanzamiento."],
-];
+  [Gift, "Primer mes gratis", "Sin tarjeta. Pruébalo sin arriesgar nada."],
+  [BadgeCheck, "Verificación real", "Tu perfil genera confianza → mejores clientes, menos perdedores de tiempo."],
+  [Wallet, "Precio justo", "Muy por debajo de los portales que cobran $50.000–$90.000. Desde $6.000/semana."],
+  [ShieldCheck, "Anti-robo", "Marca de agua en fotos y videos; metadata/ubicación eliminada por tu seguridad."],
+  [Link2, "Tú traes a tus clientes", "Link y QR para compartir en WhatsApp, X e Instagram."],
+  [Star, "Founding member", "Sé de las primeras y obtén beneficios de lanzamiento."],
+] as const;
 
 export default async function PublicaPage({
   searchParams,
@@ -36,13 +37,15 @@ export default async function PublicaPage({
       <RefCapture />
       {invited && (
         <div className="rounded-xl border border-[#caa24a]/40 bg-[#e9c15c]/[0.06] px-4 py-3 text-center text-sm text-[#e9c15c]">
-          🎁 <strong>Vienes con invitación de una modelo.</strong> Al registrarte y verificarte,
+          <Gift size={15} aria-hidden className="mr-1 inline align-[-2px]" />
+          <strong>Vienes con invitación de una modelo.</strong> Al registrarte y verificarte,
           tú y ella reciben <strong>un mes gratis extra</strong> — además de tu primer mes gratis.
         </div>
       )}
       <section className="text-center">
         <span className="inline-block rounded-full bg-[#e9c15c]/15 px-3 py-1 text-xs font-semibold text-[#e9c15c]">
-          🎁 Lanzamiento · Primer mes gratis
+          <Gift size={13} aria-hidden className="mr-1 inline align-[-2px]" />
+          Lanzamiento · Primer mes gratis
         </span>
         <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight sm:text-5xl">
           Publica en <span className="text-gold">PortalVip</span> Chile
@@ -63,9 +66,11 @@ export default async function PublicaPage({
       <section>
         <h2 className="mb-5 text-center font-display text-2xl font-semibold">¿Por qué PortalVip?</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {PERKS.map(([icon, title, desc]) => (
+          {PERKS.map(([Icon, title, desc]) => (
             <div key={title} className="rounded-2xl border border-neutral-800 bg-neutral-900 p-5">
-              <p className="text-2xl" aria-hidden>{icon}</p>
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e9c15c]/10 text-[#e9c15c]">
+                <Icon size={20} aria-hidden />
+              </span>
               <p className="mt-2 font-semibold text-neutral-100">{title}</p>
               <p className="mt-1 text-sm text-neutral-400">{desc}</p>
             </div>

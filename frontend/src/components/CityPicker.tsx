@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ChevronDown, MapPin } from "lucide-react";
 import type { City } from "@/lib/types";
 import { DEFAULT_GENDER_SLUG } from "@/lib/types";
 
@@ -76,11 +77,11 @@ export function CityPicker({
         aria-controls={pickerId}
         aria-haspopup="listbox"
       >
-        <span className="truncate">
-          <span className="text-neutral-500">📍 </span>
-          {label}
+        <span className="flex min-w-0 items-center gap-2">
+          <MapPin size={16} aria-hidden className="shrink-0 text-[#e9c15c]" />
+          <span className="truncate">{label}</span>
         </span>
-        <span aria-hidden className="text-neutral-500">▾</span>
+        <ChevronDown size={16} aria-hidden className={`shrink-0 text-neutral-500 transition ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open && (

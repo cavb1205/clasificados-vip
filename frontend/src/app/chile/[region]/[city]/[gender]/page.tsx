@@ -9,6 +9,7 @@ import {
   getServices,
   type ProfileQuery,
 } from "@/lib/api";
+import { SearchX, Sparkles } from "lucide-react";
 import { ProfileCard } from "@/components/ProfileCard";
 import { CityStories } from "@/components/CityStories";
 import { FiltersDrawer } from "@/components/FiltersDrawer";
@@ -39,6 +40,14 @@ function titleize(slug: string) {
 function pickString(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
+const ORDER_OPTIONS = [
+  ["", "Destacadas"],
+  ["recent", "Más recientes"],
+  ["rate_asc", "Menor tarifa"],
+  ["rate_desc", "Mayor tarifa"],
+] as const;
+const VALID_ORDERS = new Set<string>(ORDER_OPTIONS.map(([v]) => v).filter(Boolean));
+
 function pickArray(v: string | string[] | undefined): string[] | undefined {
   if (!v) return undefined;
   return Array.isArray(v) ? v : [v];
@@ -102,6 +111,7 @@ export default async function CityPage({
     max_rate: pickString(sp.max_rate),
     page: String(positivePage(pickString(sp.page))),
     available_now: pickString(sp.available_now),
+    order: VALID_ORDERS.has(pickString(sp.order) ?? "") ? pickString(sp.order) : undefined,
   };
   const availableNow = query.available_now === "true";
 
@@ -140,7 +150,7 @@ export default async function CityPage({
   const withParams = (overrides: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
     query.tag?.forEach((s) => p.append("tag", s));
-    for (const k of ["min_age", "max_age", "min_rate", "max_rate", "page", "available_now"] as const) {
+    for (const k of ["min_age", "max_age", "min_rate", "max_rate", "page", "available_now", "order"] as const) {
       if (query[k]) p.set(k, query[k] as string);
     }
     for (const [k, v] of Object.entries(overrides)) {
@@ -173,15 +183,15 @@ export default async function CityPage({
           </Link>{" "}
           / {cityName}
         </p>
-        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2">
-          <h1 className="font-display text-3xl font-semibold tracking-tight">
-            <span className="mr-2 align-middle text-vip" aria-hidden>✦</span>
+        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h1 className="flex items-center gap-2 font-display text-2xl font-semibold tracking-tight sm:text-3xl">
+            <Sparkles size={22} aria-hidden className="shrink-0 text-[#e9c15c]" />
             {gender === "todos"
               ? `Anuncios en ${cityName}`
               : `${GENDER_LABEL[gender]} en ${cityName}`}
           </h1>
-          <p className="text-xs text-neutral-500">
-            {data.count} resultado{data.count === 1 ? "" : "s"}
+          <p className="text-xs tabular-nums text-neutral-500">
+            {data.count} perfil{data.count === 1 ? "" : "es"}
           </p>
         </div>
         <div className="mt-3 max-w-xs">
@@ -225,6 +235,28 @@ export default async function CityPage({
         <FiltersDrawer activeCount={activeCount}>
         <form method="get" className="space-y-5 text-sm">
           {availableNow && <input type="hidden" name="available_now" value="true" />}
+          <fieldset className="space-y-2">
+            <legend className="text-xs font-semibold uppercase tracking-wide text-neutral-500">
+              Ordenar por
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {ORDER_OPTIONS.map(([value, label]) => (
+                <label
+                  key={value || "default"}
+                  className="cursor-pointer select-none rounded-full border border-neutral-700 px-3 py-1.5 text-sm text-neutral-300 transition hover:border-pink-500 has-[:checked]:border-pink-500 has-[:checked]:bg-pink-600/20 has-[:checked]:text-pink-200"
+                >
+                  <input
+                    type="radio"
+                    name="order"
+                    value={value}
+                    defaultChecked={(query.order ?? "") === value}
+                    className="sr-only"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           {(["service", "extra", "feature"] as const).map((cat) =>
             byCategory[cat].length === 0 ? null : (
               <fieldset key={cat} className="space-y-2">
@@ -314,7 +346,7 @@ export default async function CityPage({
           </fieldset>
 
           <div className="flex gap-2 pt-2">
-            <button className="flex-1 rounded-full bg-pink-600 px-4 py-2.5 text-sm font-medium hover:bg-pink-500">
+            <button className="btn-gold flex-1 rounded-full px-4 py-2.5 text-sm font-semibold">
               Aplicar
             </button>
             <Link
@@ -329,12 +361,26 @@ export default async function CityPage({
 
       <section className="mt-4 md:mt-0">
         {data.results.length === 0 ? (
-          <p className="text-neutral-400">No hay perfiles que coincidan con los filtros.</p>
+          <div className="rounded-2xl border border-dashed border-neutral-800 px-6 py-12 text-center">
+            <SearchX size={32} aria-hidden className="mx-auto text-neutral-600" />
+            <p className="mt-3 font-medium text-neutral-200">No hay perfiles que coincidan</p>
+            <p className="mt-1 text-sm text-neutral-400">
+              Prueba con menos filtros o elige otra comuna.
+            </p>
+            {activeCount > 0 && (
+              <Link
+                href={baseHref}
+                className="mt-5 inline-block rounded-full border border-neutral-700 px-5 py-2 text-sm text-neutral-200 hover:border-pink-500"
+              >
+                Quitar filtros
+              </Link>
+            )}
+          </div>
         ) : (
           <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
-            {data.results.map((p) => (
+            {data.results.map((p, i) => (
               <li key={p.slug}>
-                <ProfileCard profile={p} />
+                <ProfileCard profile={p} priority={i < 4} />
               </li>
             ))}
           </ul>

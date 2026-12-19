@@ -124,17 +124,18 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  /* Pila local: el build no depende de descargar fuentes externas. */
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
-  --font-display: ui-serif, Georgia, "Times New Roman", serif;
+  /* Fuentes de marca locales (src/app/fonts.ts) con respaldo del sistema. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-playfair), ui-serif, Georgia, "Times New Roman", serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
-  font-feature-settings: "ss01", "cv11";
+  /* Inter: "a" de un solo piso, más legible en textos cortos. */
+  font-feature-settings: "cv11";
 }
 
 /* El gris neutro 500 no alcanza contraste suficiente para texto pequeño sobre

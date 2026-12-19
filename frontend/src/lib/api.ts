@@ -109,6 +109,8 @@ export interface ProfileQuery {
   max_rate?: string;
   page?: string;
   available_now?: string;
+  /** recent | rate_asc | rate_desc (vacío = destacadas primero). */
+  order?: string;
 }
 
 function buildQuery(q: ProfileQuery): string {
@@ -116,7 +118,7 @@ function buildQuery(q: ProfileQuery): string {
   q.tag?.forEach((s) => params.append("tag", s));
   for (const k of [
     "region", "city", "gender", "q", "min_age", "max_age",
-    "min_rate", "max_rate", "page", "available_now",
+    "min_rate", "max_rate", "page", "available_now", "order",
   ] as const) {
     if (q[k]) params.set(k, q[k] as string);
   }

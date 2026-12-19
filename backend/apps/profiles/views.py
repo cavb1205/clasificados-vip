@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.http import FileResponse, Http404
-from django.db.models import Avg, Count, Exists, OuterRef, Q
+from django.db.models import Avg, Count, Exists, F, OuterRef, Q
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
@@ -301,6 +301,7 @@ class PublicProfileListView(generics.ListAPIView):
       service=<slug>          servicio M2M (puede repetirse)
       min_age, max_age        rango de edad
       min_rate, max_rate      rango de tarifa base (CLP)
+      order                   recent | rate_asc | rate_desc (default: destacadas)
     """
 
     serializer_class = PublicProfileSerializer
@@ -355,8 +356,19 @@ class PublicProfileListView(generics.ListAPIView):
             if value and value.isascii() and value.isdigit() and len(value) <= 10 and int(value) <= 2_147_483_647:
                 qs = qs.filter(**{lookup: int(value)})
 
-        # Destacadas primero (mejor rating dentro de cada grupo, luego más reciente).
-        return qs.order_by("-is_featured", "-rating_average", "-created_at")
+        # Orden elegido por el usuario. Por defecto: destacadas primero (mejor
+        # rating dentro de cada grupo, luego más reciente). Valores
+        # desconocidos caen al orden por defecto.
+        order = params.get("order")
+        if order == "recent":
+            return qs.order_by("-created_at")
+        if order == "rate_asc":
+            return qs.order_by(F("base_rate").asc(nulls_last=True), "-is_featured", "-created_at")
+        if order == "rate_desc":
+            return qs.order_by(F("base_rate").desc(nulls_last=True), "-is_featured", "-created_at")
+        # nulls_last: en Postgres, DESC pone primero los NULL (perfiles sin
+        # reseñas antes que los mejor valorados).
+        return qs.order_by("-is_featured", F("rating_average").desc(nulls_last=True), "-created_at")
 
 
 class ProfileSlugsView(APIView):

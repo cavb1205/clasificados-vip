@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MessageCircle, Phone, Send } from "lucide-react";
 import { logContactClick } from "./ProfileTracker";
 import { publicProfiles } from "@/lib/client-api";
 
@@ -81,7 +82,7 @@ export function ContactPanel({ slug, stageName, hasContact }: Props) {
           rel="nofollow noopener"
           className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 font-medium text-white hover:bg-indigo-500"
         >
-          <span aria-hidden>📞</span> Llamar · +{phone}
+          <Phone size={18} aria-hidden /> Llamar · +{phone}
         </a>
       )}
       {waUrl && (
@@ -91,7 +92,7 @@ export function ContactPanel({ slug, stageName, hasContact }: Props) {
           rel="nofollow noopener"
           className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 font-medium text-white hover:bg-emerald-500"
         >
-          <span aria-hidden>💬</span> WhatsApp · +{whatsapp}
+          <MessageCircle size={18} aria-hidden /> WhatsApp · +{whatsapp}
         </a>
       )}
       {tgUrl && (
@@ -101,7 +102,7 @@ export function ContactPanel({ slug, stageName, hasContact }: Props) {
           rel="nofollow noopener"
           className="flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-3 font-medium text-white hover:bg-sky-500"
         >
-          <span aria-hidden>✈</span> Telegram · @{telegram}
+          <Send size={18} aria-hidden /> Telegram · @{telegram}
         </a>
       )}
       <p className="text-center text-xs text-neutral-500">

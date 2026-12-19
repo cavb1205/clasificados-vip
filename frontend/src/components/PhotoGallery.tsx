@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { ChevronLeft, ChevronRight, Play, X } from "lucide-react";
 
 type Item = { type: "photo" | "video"; url: string };
 
@@ -26,14 +27,17 @@ export function PhotoGallery({
 
   return (
     <>
-      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {/* La primera foto es la portada: ocupa 2×2 celdas para que el perfil luzca. */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3">
         {items.map((it, i) => (
           <button
             key={it.url}
             type="button"
             onClick={() => setOpen(i)}
             aria-label={`Ver ${alt} ${it.type === "video" ? "video" : "foto"} ${i + 1} en tamaño completo`}
-            className="relative block overflow-hidden rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500"
+            className={`relative block overflow-hidden rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-500 ${
+              i === 0 ? "col-span-2 row-span-2" : ""
+            }`}
           >
             {it.type === "photo" ? (
               <Image
@@ -56,8 +60,8 @@ export function PhotoGallery({
                   className="aspect-[3/4] w-full cursor-pointer bg-black object-cover transition hover:opacity-90"
                 />
                 <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/55 text-xl text-white backdrop-blur">
-                    ▶
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur">
+                    <Play size={20} fill="currentColor" aria-hidden />
                   </span>
                 </span>
                 <span className="pointer-events-none absolute right-2 top-2 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">
@@ -98,6 +102,7 @@ export function Lightbox({
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const previousActive = useRef<HTMLElement | null>(null);
+  const touchStartX = useRef<number | null>(null);
   const prev = useCallback(() => onIndex((index - 1 + items.length) % items.length), [index, items.length, onIndex]);
   const next = useCallback(() => onIndex((index + 1) % items.length), [index, items.length, onIndex]);
   const current = items[index];
@@ -159,14 +164,28 @@ export function Lightbox({
         ref={closeRef}
         aria-label="Cerrar"
         onClick={onClose}
-        className="absolute right-3 top-3 z-10 rounded-full bg-white/10 px-3 py-1.5 text-lg text-white hover:bg-white/20"
+        className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
       >
-        ✕
+        <X size={20} aria-hidden />
       </button>
 
       <div
         className="relative flex h-[85vh] w-full max-w-5xl items-center justify-center"
         onClick={(e) => e.stopPropagation()}
+        // Deslizar horizontalmente para cambiar de foto (móvil).
+        onTouchStart={(e) => {
+          touchStartX.current = e.touches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(e) => {
+          const start = touchStartX.current;
+          touchStartX.current = null;
+          const end = e.changedTouches[0]?.clientX;
+          if (start === null || end === undefined || items.length < 2) return;
+          const delta = end - start;
+          if (Math.abs(delta) < 50) return;
+          if (delta < 0) next();
+          else prev();
+        }}
         onContextMenu={(e) => current.type === "video" && e.preventDefault()}
       >
         {current.type === "photo" ? (
@@ -202,9 +221,9 @@ export function Lightbox({
               e.stopPropagation();
               prev();
             }}
-            className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/10 px-3.5 py-2 text-xl text-white hover:bg-white/20"
+            className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
           >
-            ‹
+            <ChevronLeft size={24} aria-hidden />
           </button>
           <button
             type="button"
@@ -213,9 +232,9 @@ export function Lightbox({
               e.stopPropagation();
               next();
             }}
-            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/10 px-3.5 py-2 text-xl text-white hover:bg-white/20"
+            className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20"
           >
-            ›
+            <ChevronRight size={24} aria-hidden />
           </button>
           <span className="absolute bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-sm text-white">
             {index + 1} / {items.length}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { SlidersHorizontal, X } from "lucide-react";
 
 interface Props {
   /** Cantidad de filtros activos — se muestra como badge en el trigger. */
@@ -80,8 +81,8 @@ export function FiltersDrawer({ activeCount, children }: Props) {
         aria-expanded={open}
         aria-controls="filters-drawer"
       >
-        <span aria-hidden>⚙</span>
-        Filtros
+        <SlidersHorizontal size={16} aria-hidden />
+        Filtros y orden
         {activeCount > 0 && (
           <span className="rounded-full bg-pink-600 px-2 py-0.5 text-xs font-semibold text-white">
             {activeCount}
@@ -122,7 +123,7 @@ export function FiltersDrawer({ activeCount, children }: Props) {
           onClick={() => setOpen(false)}
           className="md:hidden mb-4 inline-flex items-center gap-2 text-sm text-neutral-400"
         >
-          ✕ Cerrar
+          <X size={16} aria-hidden /> Cerrar
         </button>
         <h2 id="filters-drawer-title" className="sr-only">Filtros de búsqueda</h2>
         {children}

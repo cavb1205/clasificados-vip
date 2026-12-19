@@ -142,6 +142,17 @@ class FilterAndPaginationTests(APITestCase):
         resp = self.client.get(url)
         self.assertEqual(resp.data["count"], 3)  # 12000, 13000, 14000
 
+    def test_order_by_rate_and_recent(self):
+        url = reverse("api:profiles:public-list")
+        asc = self.client.get(url + "?order=rate_asc").data["results"]
+        self.assertEqual(asc[0]["stage_name"], "M0")
+        desc = self.client.get(url + "?order=rate_desc").data["results"]
+        self.assertEqual(desc[0]["stage_name"], "M14")
+        recent = self.client.get(url + "?order=recent").data["results"]
+        self.assertEqual(recent[0]["stage_name"], "M14")
+        # Un valor desconocido no rompe: cae al orden por defecto.
+        self.assertEqual(self.client.get(url + "?order=hack").status_code, 200)
+
     def test_services_endpoint_exposes_catalog(self):
         resp = self.client.get(reverse("api:profiles:services"))
         self.assertEqual(resp.status_code, 200)
