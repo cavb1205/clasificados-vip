@@ -12,6 +12,7 @@ import { ReferralPanel } from "@/components/ReferralPanel";
 import { MediaReorderGrid } from "@/components/MediaReorderGrid";
 import type { Plan, Region, City, Service, ServiceCategory } from "@/lib/types";
 import { CATEGORY_LABEL } from "@/lib/types";
+import { Bell, House, LogOut, Sparkles } from "lucide-react";
 
 interface LatestVerification {
   id: number;
@@ -106,7 +107,16 @@ export default function DashboardPage() {
       .catch(() => router.replace("/login"));
   }, [router, loadAll]);
 
-  if (!ready) return <p className="text-neutral-400">Cargando…</p>;
+  if (!ready) {
+    return (
+      <div className="space-y-4" role="status" aria-label="Cargando tu panel">
+        <div className="h-8 w-40 animate-pulse rounded-lg bg-neutral-900" />
+        <div className="h-10 animate-pulse rounded-full bg-neutral-900" />
+        <div className="h-24 animate-pulse rounded-xl bg-neutral-900" />
+        <div className="h-64 animate-pulse rounded-xl bg-neutral-900" />
+      </div>
+    );
+  }
 
   async function onRegion(slug: string) {
     setCities(slug ? ((await dashboard.cities(slug)) as City[]) : []);
@@ -157,7 +167,8 @@ export default function DashboardPage() {
             className="rounded-full border border-neutral-700 px-3 py-1.5 text-sm text-neutral-300 hover:border-pink-500 hover:text-pink-300"
             title="Habitaciones disponibles para modelos"
           >
-            🏠 <span className="hidden md:inline">Habitaciones</span>
+            <House size={16} aria-hidden className="inline md:mr-1.5" />
+            <span className="hidden md:inline">Habitaciones</span>
           </Link>
           <NotificationBell />
           <button
@@ -166,18 +177,30 @@ export default function DashboardPage() {
             aria-label="Cerrar sesión"
             title="Cerrar sesión"
           >
-            <span className="md:hidden" aria-hidden>↪</span>
+            <LogOut size={16} aria-hidden className="md:hidden" />
             <span className="hidden md:inline">Cerrar sesión</span>
           </button>
         </div>
       </div>
+      <PanelNav
+        items={[
+          ...(profile?.verification_status === "verified" && profile.slug ? [["panel-compartir", "Compartir"] as const] : []),
+          ["panel-perfil", "Perfil"],
+          ["panel-verificacion", "Verificación"],
+          ["panel-fotos", "Fotos"],
+          ["panel-anuncios", "Anuncios"],
+          ["panel-estadisticas", "Estadísticas"],
+          ...(profile?.verification_status === "verified" ? [["panel-resenas", "Reseñas"] as const] : []),
+          ...(profile ? [["panel-pagos", "Pagos"] as const] : []),
+        ]}
+      />
       {msg && <p className="rounded-lg bg-neutral-900 px-4 py-2 text-sm text-pink-400">{msg}</p>}
       {(!profile || profile.verification_status !== "verified" || publications.length === 0) && (
         <Link
           href="/dashboard/inicio"
           className="flex items-center justify-between gap-3 rounded-xl border border-pink-500/40 bg-pink-600/10 px-4 py-3 text-sm text-pink-200 hover:border-pink-500"
         >
-          <span>✨ <strong>¿Recién empiezas?</strong> Te guiamos paso a paso para dejar tu perfil listo y visible.</span>
+          <span><Sparkles size={15} aria-hidden className="mr-1 inline align-[-2px]" /><strong>¿Recién empiezas?</strong> Te guiamos paso a paso para dejar tu perfil listo y visible.</span>
           <span className="shrink-0 font-medium">Abrir guía →</span>
         </Link>
       )}
@@ -194,8 +217,8 @@ export default function DashboardPage() {
 
       {/* Compartir perfil */}
       {profile && profile.verification_status === "verified" && profile.slug && (
-        <section>
-          <h2 className="mb-3 text-lg font-semibold">Comparte tu perfil 🔗</h2>
+        <section id="panel-compartir" className="scroll-mt-20">
+          <h2 className="mb-3 text-lg font-semibold">Comparte tu perfil</h2>
           <SharePanel slug={profile.slug} stageName={profile.stage_name} />
         </section>
       )}
@@ -203,125 +226,126 @@ export default function DashboardPage() {
       {/* Referidos */}
       {profile?.referral_code && (
         <section>
-          <h2 className="mb-3 text-lg font-semibold">Invita y gana 🎁</h2>
+          <h2 className="mb-3 text-lg font-semibold">Invita y gana</h2>
           <ReferralPanel code={profile.referral_code} count={profile.referrals_count ?? 0} days={profile.referral_bonus_days ?? 30} />
         </section>
       )}
 
       {/* Estadísticas */}
-      <section>
+      <section id="panel-estadisticas" className="scroll-mt-20">
         <h2 className="mb-3 text-lg font-semibold">Estadísticas</h2>
         <StatsPanel hasProfile={!!profile} />
       </section>
 
       {/* Perfil */}
-      <section>
+      <section id="panel-perfil" className="scroll-mt-20">
         <h2 className="mb-3 text-lg font-semibold">
           Perfil{" "}
-          {profile && (
-            <span className="ml-2 rounded-full bg-neutral-800 px-2 py-0.5 text-xs">
-              {profile.verification_status}
-            </span>
-          )}
+          {profile && <VerificationBadge profile={profile} />}
         </h2>
         <form action={saveProfile} className="grid gap-3 sm:grid-cols-2">
-          <label htmlFor="profile-stage-name" className="sr-only">Nombre artístico</label>
-          <input
-            id="profile-stage-name"
-            name="stage_name"
-            defaultValue={profile?.stage_name}
-            placeholder="Nombre artístico"
-            required
-            className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
-          />
-          <label htmlFor="profile-gender" className="sr-only">Identidad de género</label>
-          <select
-            id="profile-gender"
-            name="gender"
-            defaultValue={profile?.gender ?? "female"}
-            className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
-          >
-            <option value="female">Mujer</option>
-            <option value="trans">Trans</option>
-            <option value="male">Hombre</option>
-          </select>
-          <label htmlFor="profile-age" className="sr-only">Edad</label>
-          <input
-            id="profile-age"
-            name="age"
-            type="number"
-            min={18}
-            defaultValue={profile?.age}
-            placeholder="Edad"
-            required
-            className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
-          />
-          <label htmlFor="profile-region" className="sr-only">Región</label>
-          <select
-            id="profile-region"
-            defaultValue={profile?.city?.region?.slug ?? ""}
-            onChange={(e) => onRegion(e.target.value)}
-            className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
-          >
-            <option value="">Región…</option>
-            {regions.map((r) => (
-              <option key={r.id} value={r.slug}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-          <label htmlFor="profile-city" className="sr-only">Comuna</label>
-          <select
-            id="profile-city"
-            name="city_id"
-            defaultValue={profile?.city?.id}
-            className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
-          >
-            <option value="">Comuna…</option>
-            {cities.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          <label htmlFor="profile-whatsapp" className="sr-only">WhatsApp</label>
-          <input
-            id="profile-whatsapp"
-            name="whatsapp"
-            defaultValue={profile?.whatsapp}
-            placeholder="WhatsApp (ej: 56912345678)"
-            inputMode="tel"
-            className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
-          />
-          <label htmlFor="profile-telegram" className="sr-only">Telegram</label>
-          <input
-            id="profile-telegram"
-            name="telegram"
-            defaultValue={profile?.telegram}
-            placeholder="Telegram (usuario, sin @)"
-            className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
-          />
-          <label htmlFor="profile-rate" className="sr-only">Tarifa base en pesos chilenos</label>
-          <input
-            id="profile-rate"
-            name="base_rate"
-            type="number"
-            min={0}
-            step={1000}
-            defaultValue={profile?.base_rate ?? ""}
-            placeholder="Tarifa base (CLP, opcional)"
-            inputMode="numeric"
-            className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
-          />
-          <label htmlFor="profile-description" className="sr-only">Descripción del perfil</label>
-          <textarea
-            id="profile-description"
-            name="description"
-            defaultValue={profile?.description}
-            placeholder="Descripción"
-            rows={4}
-            className="sm:col-span-2 rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
-          />
+          <Field id="profile-stage-name" label="Nombre artístico">
+            <input
+              id="profile-stage-name"
+              name="stage_name"
+              defaultValue={profile?.stage_name}
+              required
+              className="w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
+            />
+          </Field>
+          <Field id="profile-gender" label="Categoría">
+            <select
+              id="profile-gender"
+              name="gender"
+              defaultValue={profile?.gender ?? "female"}
+              className="w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
+            >
+              <option value="female">Mujer</option>
+              <option value="trans">Trans</option>
+              <option value="male">Hombre</option>
+            </select>
+          </Field>
+          <Field id="profile-age" label="Edad">
+            <input
+              id="profile-age"
+              name="age"
+              type="number"
+              min={18}
+              defaultValue={profile?.age}
+              required
+              className="w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
+            />
+          </Field>
+          <Field id="profile-region" label="Región">
+            <select
+              id="profile-region"
+              defaultValue={profile?.city?.region?.slug ?? ""}
+              onChange={(e) => onRegion(e.target.value)}
+              className="w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
+            >
+              <option value="">Región…</option>
+              {regions.map((r) => (
+                <option key={r.id} value={r.slug}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field id="profile-city" label="Comuna">
+            <select
+              id="profile-city"
+              name="city_id"
+              defaultValue={profile?.city?.id}
+              className="w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
+            >
+              <option value="">Comuna…</option>
+              {cities.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field id="profile-whatsapp" label="WhatsApp" hint="Formato internacional sin + ni espacios: 569 y tu número.">
+            <input
+              id="profile-whatsapp"
+              name="whatsapp"
+              defaultValue={profile?.whatsapp}
+              placeholder="56912345678"
+              inputMode="tel"
+              className="w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
+            />
+          </Field>
+          <Field id="profile-telegram" label="Telegram" hint="Tu usuario de Telegram, sin @.">
+            <input
+              id="profile-telegram"
+              name="telegram"
+              defaultValue={profile?.telegram}
+              placeholder="tu_usuario"
+              className="w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
+            />
+          </Field>
+          <Field id="profile-rate" label="Tarifa desde (CLP)" hint="Opcional. Se muestra como “desde $…” en tu perfil.">
+            <input
+              id="profile-rate"
+              name="base_rate"
+              type="number"
+              min={0}
+              step={1000}
+              defaultValue={profile?.base_rate ?? ""}
+              inputMode="numeric"
+              className="w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
+            />
+          </Field>
+          <Field id="profile-description" label="Descripción" hint="Cuéntales a tus clientes cómo eres y cómo atiendes." className="sm:col-span-2">
+            <textarea
+              id="profile-description"
+              name="description"
+              defaultValue={profile?.description}
+              rows={4}
+              className="w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2.5 text-base"
+            />
+          </Field>
           <TagSelector
             services={services}
             selected={selectedTags}
@@ -332,14 +356,14 @@ export default function DashboardPage() {
               setSelectedTags(next);
             }}
           />
-          <button type="submit" className="w-full rounded-full bg-pink-600 px-5 py-2.5 font-medium hover:bg-pink-500 sm:w-fit">
+          <button type="submit" className="btn-gold w-full rounded-full px-6 py-2.5 font-semibold sm:col-span-2 sm:w-fit">
             Guardar perfil
           </button>
         </form>
       </section>
 
       {/* Verificación KYC */}
-      <section>
+      <section id="panel-verificacion" className="scroll-mt-20">
         <h2 className="mb-3 text-lg font-semibold">Verificación de identidad</h2>
         <KycForm
           latest={profile?.latest_verification ?? null}
@@ -351,7 +375,7 @@ export default function DashboardPage() {
       </section>
 
       {/* Foto de perfil (avatar) */}
-      <section>
+      <section id="panel-fotos" className="scroll-mt-20">
         <h2 className="mb-3 text-lg font-semibold">Foto de perfil</h2>
         <AvatarUploader avatar={profile?.avatar ?? null} onChange={loadAll} disabled={!profile} />
       </section>
@@ -360,13 +384,13 @@ export default function DashboardPage() {
       <section>
         <h2 className="mb-3 text-lg font-semibold">
           Muro de fotos (máx. {isFeatured ? 10 : 6} fotos, {isFeatured ? 2 : 1} video{isFeatured ? "s" : ""})
-          {isFeatured && <span className="ml-2 text-xs text-[#e9c15c]">⭐ plan destacado</span>}
+          {isFeatured && <span className="ml-2 inline-flex items-center gap-1 text-xs text-[#e9c15c]"><Sparkles size={12} aria-hidden /> plan destacado</span>}
         </h2>
         <MediaManager media={media} onChange={loadAll} disabled={!profile} featured={isFeatured} />
       </section>
 
       {/* Publicaciones */}
-      <section>
+      <section id="panel-anuncios" className="scroll-mt-20">
         <h2 className="mb-3 text-lg font-semibold">Mis anuncios</h2>
         <PublicationManager
           plans={plans}
@@ -378,7 +402,7 @@ export default function DashboardPage() {
 
       {/* Reseñas recibidas */}
       {profile && profile.verification_status === "verified" && (
-        <section>
+        <section id="panel-resenas" className="scroll-mt-20">
           <h2 className="mb-3 text-lg font-semibold">Reseñas sobre mí</h2>
           <ReceivedReviewsPanel />
         </section>
@@ -386,12 +410,74 @@ export default function DashboardPage() {
 
       {/* Historial de pagos */}
       {profile && (
-        <section>
+        <section id="panel-pagos" className="scroll-mt-20">
           <h2 className="mb-3 text-lg font-semibold">Historial de pagos</h2>
           <BillingPanel />
         </section>
       )}
     </div>
+  );
+}
+
+/** Campo con etiqueta visible (y ayuda opcional): el dato no queda sin contexto al llenarlo. */
+function Field({
+  id,
+  label,
+  hint,
+  className = "",
+  children,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={`flex flex-col gap-1.5 ${className}`}>
+      <label htmlFor={id} className="text-xs font-medium uppercase tracking-wide text-neutral-400">
+        {label}
+      </label>
+      {children}
+      {hint && <p className="text-xs text-neutral-500">{hint}</p>}
+    </div>
+  );
+}
+
+/** Estado de verificación en lenguaje claro (el backend usa códigos en inglés). */
+function VerificationBadge({ profile }: { profile: Profile }) {
+  const status = profile.verification_status;
+  const [label, cls] =
+    status === "verified"
+      ? ["Verificada", "bg-emerald-500/15 text-emerald-300"]
+      : status === "rejected"
+        ? ["Rechazada", "bg-red-500/15 text-red-300"]
+        : profile.pending_verification
+          ? ["En revisión", "bg-sky-500/15 text-sky-300"]
+          : ["Sin verificar", "bg-amber-500/15 text-amber-300"];
+  return <span className={`ml-2 rounded-full px-2.5 py-0.5 text-xs font-medium ${cls}`}>{label}</span>;
+}
+
+/** Índice fijo de secciones: el panel es largo y en móvil se navega a saltos. */
+function PanelNav({ items }: { items: ReadonlyArray<readonly [string, string]> }) {
+  return (
+    <nav
+      aria-label="Secciones del panel"
+      className="sticky top-0 z-20 -mx-4 border-b border-neutral-900 bg-neutral-950/95 px-4 py-2 backdrop-blur"
+    >
+      <ul className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
+        {items.map(([id, label]) => (
+          <li key={id}>
+            <a
+              href={`#${id}`}
+              className="block whitespace-nowrap rounded-full border border-neutral-800 px-3 py-1.5 text-sm text-neutral-300 hover:border-pink-500 hover:text-pink-200"
+            >
+              {label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
   );
 }
 
@@ -1121,7 +1207,7 @@ function PublicationManager({
                 ) : (
                   <button
                     onClick={() => setRenewId(p.id)}
-                    className="mt-2 rounded-full border border-pink-500 px-4 py-1.5 text-xs text-pink-200 hover:bg-pink-600/20"
+              className="mt-2 rounded-full border border-pink-500 px-4 py-1.5 text-xs text-pink-200 hover:bg-pink-600/20"
                   >
                     Renovar ahora
                   </button>
@@ -1373,7 +1459,7 @@ function NotificationBell() {
         className="relative rounded-full border border-neutral-700 px-3 py-1.5 text-sm hover:border-pink-600"
         aria-label="Notificaciones"
       >
-        🔔
+        <Bell size={16} aria-hidden />
         {unread > 0 && (
           <span className="absolute -right-1 -top-1 rounded-full bg-pink-600 px-1.5 text-[10px] font-semibold text-white">
             {unread}
@@ -1487,7 +1573,7 @@ function TagSelector({
                     type="button"
                     key={s.id}
                     onClick={() => onToggle(s.id)}
-                    className={`rounded-full border px-3 py-1 text-xs transition ${
+              className={`rounded-full border px-3 py-1 text-xs transition ${
                       checked
                         ? "border-pink-500 bg-pink-600/20 text-pink-200"
                         : "border-neutral-700 text-neutral-300 hover:border-pink-500"

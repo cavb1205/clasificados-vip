@@ -146,6 +146,28 @@ body {
   }
 }
 
+/* Selectores de archivo (KYC, fotos, comprobantes): el botón nativo del
+   navegador desentona con el resto; lo llevamos al estilo de la marca. */
+input[type="file"] {
+  font-size: 0.875rem;
+  color: #a3a3a3;
+}
+input[type="file"]::file-selector-button {
+  margin-right: 0.75rem;
+  border: 1px solid #404040;
+  border-radius: 9999px;
+  background: #171717;
+  color: #f5f5f5;
+  padding: 0.5rem 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+input[type="file"]::file-selector-button:hover {
+  border-color: #b87a52;
+  color: #f3dccd;
+}
+
 /* Visitante que ya confirmó su edad: el aviso 18+ no se pinta ni un instante
    (ver AGE_GATE_BOOTSTRAP en src/lib/age-gate.ts). */
 html[data-age-ok] .age-gate {

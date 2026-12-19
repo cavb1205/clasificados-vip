@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const isDev = process.env.NODE_ENV !== "production";
 const scriptSources = ["'self'", "'unsafe-inline'", "https://va.vercel-scripts.com"];
 if (isDev) scriptSources.push("'unsafe-eval'");
+// En desarrollo el backend local va por http (no https): sin esto la CSP
+// bloquea las llamadas del navegador a la API y las fotos locales.
+const devBackend = isDev ? " http://localhost:8000 http://127.0.0.1:8000" : "";
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -34,10 +37,10 @@ const nextConfig: NextConfig = {
               "default-src 'self'",
               `script-src ${scriptSources.join(" ")}`,
               "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' https: data: blob:",
-              "media-src 'self' https: blob:",
+              `img-src 'self' https: data: blob:${devBackend}`,
+              `media-src 'self' https: blob:${devBackend}`,
               "font-src 'self' https: data:",
-              "connect-src 'self' https: ws: wss:",
+              `connect-src 'self' https: ws: wss:${devBackend}`,
               "object-src 'none'",
               "base-uri 'self'",
               "form-action 'self' https:",
