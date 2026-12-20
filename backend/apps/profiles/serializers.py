@@ -82,11 +82,12 @@ class ModelProfileSerializer(serializers.ModelSerializer):
             "whatsapp", "telegram",
             "verification_status", "verified_at", "trial_ends_at", "visibility",
             "pending_verification", "latest_verification",
-            "available_until",
+            "available_until", "is_paused", "paused_at",
             "referral_code", "referrals_count", "referral_bonus_days", "referred_by_code",
             "created_at", "updated_at",
         ]
         read_only_fields = [
+            "is_paused", "paused_at",
             "slug", "verification_status", "verified_at", "trial_ends_at",
             "pending_verification", "latest_verification",
             "available_until", "referral_code",
@@ -166,6 +167,10 @@ class ModelProfileSerializer(serializers.ModelSerializer):
                     "suspension_reason": obj.suspension_reason}
         if obj.verification_status != ModelProfile.VerificationStatus.VERIFIED:
             return {"visible": False, "reason": "unverified", "until": None}
+        if obj.is_paused:
+            # Hasta cuándo seguiría visible si reactiva (los días corren igual).
+            active = ModelProfile.objects.active_on_platform().filter(pk=obj.pk).exists()
+            return {"visible": False, "reason": "paused", "until": None, "active": active}
         visible = ModelProfile.objects.publicly_visible().filter(pk=obj.pk).exists()
         now = timezone.now()
         candidates = []

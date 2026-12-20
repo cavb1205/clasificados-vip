@@ -10,9 +10,11 @@ export type Tone = "ok" | "info" | "warn" | "danger";
 
 export interface Visibility {
   visible: boolean;
-  reason: "trial" | "referral" | "publication" | "suspended" | "unverified" | "none";
+  reason: "trial" | "referral" | "publication" | "suspended" | "paused" | "unverified" | "none";
   until: string | null;
   suspension_reason?: string;
+  /** Solo con reason "paused": ¿su plan o período gratis sigue vigente? */
+  active?: boolean;
 }
 
 export interface NextStepProfile {
@@ -81,6 +83,17 @@ export function nextStep(
       body:
         (vis.suspension_reason ? `Motivo: ${vis.suspension_reason}. ` : "") +
         "No apareces en el sitio mientras dure la suspensión. Si crees que es un error, escríbenos a soporte.",
+    };
+  }
+
+  if (vis?.reason === "paused") {
+    return {
+      tone: "info",
+      title: "Tu perfil está en pausa",
+      body: vis.active
+        ? "Nadie te ve en el sitio. Tus días de plan o período gratis siguen corriendo: reactívalo cuando vuelvas."
+        : "Nadie te ve en el sitio. Además tu plan o período gratis terminó: al reactivar, elige un plan para volver a aparecer.",
+      cta: { label: "Reactivar perfil", href: "#panel-pausa" },
     };
   }
 

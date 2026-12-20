@@ -162,6 +162,11 @@ class MyProfileViewSet(viewsets.ModelViewSet):
             )
         if request.data.get("cancel"):
             profile.available_until = None
+        elif profile.is_paused:
+            return Response(
+                {"detail": "Tu perfil está en pausa. Reactívalo para marcarte disponible."},
+                status=status.HTTP_409_CONFLICT,
+            )
         else:
             try:
                 minutes = int(request.data.get("minutes", 0))
@@ -179,6 +184,31 @@ class MyProfileViewSet(viewsets.ModelViewSet):
             "available_until": profile.available_until,
             "is_available_now": profile.is_available_now,
         })
+
+    @action(detail=False, methods=["post"], url_path="pause")
+    def pause(self, request):
+        """Pausa o reactiva el perfil propio. Body: {"paused": true|false}
+
+        Solo oculta el perfil del público. Los días del plan y del período
+        gratis siguen corriendo (ver ModelProfile.is_paused). No afecta una
+        suspensión del admin: reactivar no la levanta.
+        """
+        profile = ModelProfile.objects.filter(user=request.user).first()
+        if not profile:
+            return Response({"detail": "Primero crea tu perfil."}, status=status.HTTP_400_BAD_REQUEST)
+        paused = request.data.get("paused")
+        if not isinstance(paused, bool):
+            return Response({"detail": "Indica paused: true o false."}, status=status.HTTP_400_BAD_REQUEST)
+        if paused != profile.is_paused:
+            profile.is_paused = paused
+            profile.paused_at = timezone.now() if paused else None
+            fields = ["is_paused", "paused_at"]
+            if paused:
+                # Sin "Disponible ahora" mientras está oculta.
+                profile.available_until = None
+                fields.append("available_until")
+            profile.save(update_fields=fields)
+        return Response({"is_paused": profile.is_paused, "paused_at": profile.paused_at})
 
     @action(detail=False, methods=["post", "delete"], url_path="avatar")
     def avatar(self, request):
@@ -487,7 +517,7 @@ class AdminModelProfileSerializer(drf_serializers.ModelSerializer):
         fields = [
             "id", "user_id", "stage_name", "slug", "gender", "age", "email", "username",
             "city_name", "verification_status", "is_suspended",
-            "suspension_reason", "photo_authenticity", "photos", "created_at",
+            "suspension_reason", "is_paused", "photo_authenticity", "photos", "created_at",
             "active_publication_count",
         ]
 

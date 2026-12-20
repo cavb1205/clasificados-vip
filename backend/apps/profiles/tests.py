@@ -745,3 +745,77 @@ class MyVisibilityTests(APITestCase):
         vis = self._vis()
         self.assertTrue(vis["visible"])
         self.assertEqual(vis["reason"], "trial")
+
+
+class PauseProfileTests(APITestCase):
+    """Pausar oculta el perfil sin congelar días ni quitar el acceso a habitaciones."""
+
+    def setUp(self):
+        from .models import SiteConfig
+
+        cfg = SiteConfig.get()
+        cfg.trial_days = 30
+        cfg.save()
+        self.user = User.objects.create_user(
+            username="p", email="p@example.com", password="x", role="model"
+        )
+        self.profile = ModelProfile.objects.create(
+            user=self.user, stage_name="Paz", age=25,
+            verification_status=ModelProfile.VerificationStatus.VERIFIED,
+            verified_at=timezone.now() - timedelta(days=40),
+            available_until=timezone.now() + timedelta(hours=2),
+        )
+        self.pub = Publication.objects.create(
+            profile=self.profile, title="A", status=Publication.Status.ACTIVE,
+            expires_at=timezone.now() + timedelta(days=5),
+        )
+        self.client.force_authenticate(self.user)
+
+    def _pause(self, value):
+        return self.client.post("/api/v1/me/profile/pause/", {"paused": value}, format="json")
+
+    def test_pause_hides_profile_but_keeps_days_running(self):
+        expires = self.pub.expires_at
+        self.assertEqual(self._pause(True).status_code, 200)
+        self.profile.refresh_from_db()
+        self.assertTrue(self.profile.is_paused)
+        self.assertIsNone(self.profile.available_until)  # sale de "Disponible ahora"
+        self.assertFalse(ModelProfile.objects.publicly_visible().filter(pk=self.profile.pk).exists())
+        self.assertEqual(self.client.get(f"/api/v1/profiles/{self.profile.slug}/").status_code, 404)
+        # La vigencia del anuncio NO se toca: pausar no estira lo pagado.
+        self.pub.refresh_from_db()
+        self.assertEqual(self.pub.expires_at, expires)
+
+        self.assertEqual(self._pause(False).status_code, 200)
+        self.assertTrue(ModelProfile.objects.publicly_visible().filter(pk=self.profile.pk).exists())
+
+    def test_paused_keeps_rooms_access(self):
+        from django.test import override_settings
+
+        from apps.rooms.permissions import is_active_model
+
+        self._pause(True)
+        with override_settings(LEGAL_ACCEPTANCE_ENFORCEMENT=False):
+            self.assertTrue(is_active_model(self.user))
+
+    def test_cannot_mark_available_while_paused(self):
+        self._pause(True)
+        r = self.client.post("/api/v1/me/profile/availability/", {"minutes": 60}, format="json")
+        self.assertEqual(r.status_code, 409)
+
+    def test_unpause_does_not_lift_suspension(self):
+        self.profile.is_suspended = True
+        self.profile.save()
+        self._pause(True)
+        self._pause(False)
+        self.assertFalse(ModelProfile.objects.publicly_visible().filter(pk=self.profile.pk).exists())
+
+    def test_visibility_reports_paused(self):
+        self._pause(True)
+        resp = self.client.get("/api/v1/me/profile/")
+        data = resp.data["results"] if isinstance(resp.data, dict) and "results" in resp.data else resp.data
+        self.assertEqual(data[0]["visibility"]["reason"], "paused")
+        self.assertTrue(data[0]["visibility"]["active"])
+
+    def test_requires_boolean(self):
+        self.assertEqual(self._pause("si").status_code, 400)

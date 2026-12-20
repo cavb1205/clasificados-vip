@@ -304,6 +304,11 @@ export const dashboard = {
     apiFetch<{ avatar: string | null }>("/me/profile/avatar/", { method: "POST", body: form, isForm: true }),
   deleteAvatar: () =>
     apiFetch<{ avatar: string | null }>("/me/profile/avatar/", { method: "DELETE" }),
+  setPaused: (paused: boolean) =>
+    apiFetch<{ is_paused: boolean; paused_at: string | null }>("/me/profile/pause/", {
+      method: "POST",
+      body: { paused },
+    }),
   setAvailability: (minutes: number) =>
     apiFetch<{ available_until: string | null; is_available_now: boolean }>(
       "/me/profile/availability/",

@@ -15,7 +15,7 @@ import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 import { nextStep, type Visibility } from "@/lib/next-step";
 import type { Plan, Region, City, Service, ServiceCategory } from "@/lib/types";
 import { CATEGORY_LABEL } from "@/lib/types";
-import { Ban, Bell, CircleCheck, Clock, Eye, Hourglass, House, LogOut, Send, Sparkles } from "lucide-react";
+import { Ban, Bell, CircleCheck, Clock, Eye, Hourglass, House, LogOut, Pause, Play, Send, Sparkles } from "lucide-react";
 
 interface LatestVerification {
   id: number;
@@ -43,6 +43,8 @@ interface Profile {
   pending_verification: boolean;
   latest_verification: LatestVerification | null;
   available_until: string | null;
+  is_paused?: boolean;
+  paused_at?: string | null;
   whatsapp: string;
   telegram: string;
   base_rate: number | null;
@@ -182,7 +184,7 @@ export default function DashboardPage() {
             <House size={16} aria-hidden className="inline md:mr-1.5" />
             <span className="hidden md:inline">Habitaciones</span>
           </Link>
-          {profile?.verification_status === "verified" && profile.slug && (
+          {profile?.verification_status === "verified" && profile.slug && !profile.is_paused && (
             <Link
               href={`/perfil/${profile.slug}`}
               target="_blank"
@@ -223,11 +225,14 @@ export default function DashboardPage() {
         step={nextStep(profile, publications, media.length)}
         showGuideLink={!profile || profile.verification_status !== "verified"}
       />
-      {profile && profile.verification_status === "verified" && (
+      {profile && profile.verification_status === "verified" && !profile.is_paused && (
         <AvailabilityPanel
           availableUntil={profile.available_until}
           onChange={loadAll}
         />
+      )}
+      {profile && profile.verification_status === "verified" && (
+        <PausePanel paused={!!profile.is_paused} pausedAt={profile.paused_at ?? null} onChange={loadAll} />
       )}
       {profile && profile.verification_status === "verified" && (
         <StoriesPanel publications={publications} />
@@ -1621,6 +1626,87 @@ function NextStepCard({ step, showGuideLink }: { step: ReturnType<typeof nextSte
             </Link>
           )}
         </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Pausa voluntaria del perfil. Se avisa claro que los días siguen corriendo
+ * (es lo que impide usar la pausa para estirar lo pagado).
+ */
+function PausePanel({ paused, pausedAt, onChange }: { paused: boolean; pausedAt: string | null; onChange: () => void }) {
+  const [armed, setArmed] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function setPaused(value: boolean) {
+    setBusy(true);
+    try {
+      await dashboard.setPaused(value);
+      toast(value ? "Perfil en pausa · ya no apareces en el sitio" : "Perfil reactivado · vuelves a aparecer");
+      setArmed(false);
+      onChange();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "No se pudo cambiar", "error");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section id="panel-pausa" className="scroll-mt-20 rounded-xl border border-neutral-800 bg-neutral-900 p-4">
+      <p className="flex items-center gap-2 text-sm font-semibold">
+        {paused ? <Play size={15} aria-hidden /> : <Pause size={15} aria-hidden />}
+        {paused ? "Tu perfil está en pausa" : "Pausar mi perfil"}
+      </p>
+      {paused ? (
+        <>
+          <p className="mt-1 text-xs text-neutral-400">
+            {pausedAt ? `Desde el ${new Date(pausedAt).toLocaleDateString("es-CL")}. ` : ""}
+            No apareces en listados, búsquedas ni en tu link. Tus días siguen corriendo.
+          </p>
+          <button
+            disabled={busy}
+            onClick={() => setPaused(false)}
+            className="btn-gold mt-3 rounded-full px-5 py-2 text-sm font-semibold disabled:opacity-50"
+          >
+            {busy ? "Reactivando…" : "Reactivar perfil"}
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="mt-1 text-xs text-neutral-400">
+            ¿Vacaciones o un descanso? Tu perfil se oculta del sitio al instante y lo reactivas cuando
+            quieras, sin perder fotos ni reseñas.{" "}
+            <strong className="text-neutral-300">
+              Ojo: los días de tu plan y de tu período gratis siguen corriendo durante la pausa.
+            </strong>
+          </p>
+          {armed ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                disabled={busy}
+                onClick={() => setPaused(true)}
+                className="rounded-full bg-neutral-100 px-4 py-1.5 text-sm font-semibold text-neutral-900 hover:bg-white disabled:opacity-50"
+              >
+                {busy ? "Pausando…" : "Sí, pausar ahora"}
+              </button>
+              <button
+                onClick={() => setArmed(false)}
+                className="rounded-full border border-neutral-700 px-4 py-1.5 text-sm text-neutral-300"
+              >
+                Cancelar
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => setArmed(true)}
+              className="mt-3 rounded-full border border-neutral-700 px-4 py-1.5 text-sm text-neutral-300 hover:border-neutral-500"
+            >
+              Pausar perfil
+            </button>
+          )}
+        </>
       )}
     </section>
   );

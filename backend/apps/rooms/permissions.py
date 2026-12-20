@@ -22,17 +22,17 @@ class IsHost(BasePermission):
 
 
 def is_active_model(user) -> bool:
-    """True si el usuario es una modelo cuyo perfil está públicamente visible.
+    """True si el usuario es una modelo activa (verificada y al día).
 
-    Reutiliza la regla centralizada `ModelProfile.objects.publicly_visible()`,
-    la misma que decide si una modelo aparece en el portal.
+    Usa `active_on_platform()`: la misma regla del portal pero sin exigir que el
+    perfil esté publicado, para que pausarlo no le quite el acceso.
     """
     if not (
         user and user.is_authenticated and getattr(user, "role", "") == "model"
         and has_current_legal_acceptance(user)
     ):
         return False
-    return ModelProfile.objects.filter(user=user).publicly_visible().exists()
+    return ModelProfile.objects.filter(user=user).active_on_platform().exists()
 
 
 class IsActiveModel(BasePermission):

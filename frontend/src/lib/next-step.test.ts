@@ -88,3 +88,19 @@ describe("relativeDay", () => {
     expect(relativeDay(inDays(3), NOW)).toBe("en 3 días");
   });
 });
+
+describe("nextStep · pausa", () => {
+  it("perfil en pausa ofrece reactivar y avisa si el plan terminó", () => {
+    const activo = nextStep(
+      verified({ visibility: { visible: false, reason: "paused", until: null, active: true } }),
+      [], 2, NOW,
+    );
+    expect(activo.cta?.href).toBe("#panel-pausa");
+    expect(activo.body).toMatch(/siguen corriendo/);
+    const vencido = nextStep(
+      verified({ visibility: { visible: false, reason: "paused", until: null, active: false } }),
+      [], 2, NOW,
+    );
+    expect(vencido.body).toMatch(/elige un plan/);
+  });
+});

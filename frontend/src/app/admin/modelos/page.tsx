@@ -20,6 +20,7 @@ interface AdminProfile {
   verification_status: "pending" | "verified" | "rejected";
   is_suspended: boolean;
   suspension_reason: string;
+  is_paused?: boolean;
   photo_authenticity: "pending" | "none" | "light" | "heavy";
   photos: string[];
   created_at: string;
@@ -218,6 +219,7 @@ export default function AdminModelosPage() {
                       KYC: {p.verification_status}
                     </Badge>
                     {p.is_suspended && <Badge tone="suspended">Suspendida</Badge>}
+                    {p.is_paused && <Badge tone="info">En pausa (ella)</Badge>}
                     <Badge tone="info">
                       {p.active_publication_count} pub activa
                       {p.active_publication_count === 1 ? "" : "s"}

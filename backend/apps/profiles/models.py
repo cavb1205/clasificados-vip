@@ -76,7 +76,14 @@ class ModelProfileQuerySet(models.QuerySet):
     """
 
     def publicly_visible(self):
+        """Lo que ve el público: modelos activas que NO pausaron su perfil."""
+        return self.active_on_platform().filter(is_paused=False)
+
+    def active_on_platform(self):
         """Perfiles verificados, no suspendidos y en trial o con publicación activa.
+
+        Es "estar al día" con la plataforma, aunque el perfil esté en pausa: lo
+        usa el acceso a habitaciones (pausar no debe quitarle ese beneficio).
 
         Usa EXISTS para no duplicar perfiles ni multiplicar sus reseñas cuando
         hay varias publicaciones vigentes.
@@ -174,6 +181,11 @@ class ModelProfile(models.Model):
     # Suspensión administrativa. Independiente de la verificación: una modelo
     # puede estar verified + suspended (oculta del público hasta liberar).
     is_suspended = models.BooleanField("suspendido", default=False)
+    # Pausa voluntaria (vacaciones, enfermedad): oculta el perfil del público
+    # pero NO congela días del plan ni del período gratis, a propósito: si los
+    # congelara, pausar en horas flojas permitiría estirar lo pagado.
+    is_paused = models.BooleanField("en pausa", default=False)
+    paused_at = models.DateTimeField(null=True, blank=True)
     suspension_reason = models.CharField(max_length=200, blank=True)
 
     class PhotoAuthenticity(models.TextChoices):
