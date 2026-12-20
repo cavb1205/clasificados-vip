@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SITE_URL } from "@/lib/site";
+import { PartyPopper } from "lucide-react";
 
 /**
  * Programa de referidos: la modelo invita a otras con su link. Cuando la
@@ -56,7 +57,7 @@ export function ReferralPanel({ code, count, days }: { code: string; count: numb
       <p className="mt-3 rounded-lg bg-neutral-900 px-3 py-2 text-xs text-neutral-400">
         {count > 0 ? (
           <>
-            🎉 Has invitado a <strong className="text-neutral-200">{count}</strong> modelo
+            <PartyPopper size={15} aria-hidden className="mr-1 inline align-[-3px] text-[#e9c15c]" />Has invitado a <strong className="text-neutral-200">{count}</strong> modelo
             {count === 1 ? "" : "s"} verificada{count === 1 ? "" : "s"} ·{" "}
             <strong className="text-[#e9c15c]">{count * days} días gratis ganados</strong>.
           </>

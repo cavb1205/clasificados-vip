@@ -12,7 +12,7 @@ import { ReferralPanel } from "@/components/ReferralPanel";
 import { MediaReorderGrid } from "@/components/MediaReorderGrid";
 import type { Plan, Region, City, Service, ServiceCategory } from "@/lib/types";
 import { CATEGORY_LABEL } from "@/lib/types";
-import { Bell, House, LogOut, Sparkles } from "lucide-react";
+import { Ban, Bell, CircleCheck, CreditCard, Gift, House, LogOut, Send, Sparkles } from "lucide-react";
 
 interface LatestVerification {
   id: number;
@@ -719,9 +719,9 @@ function KycForm({
   const summary = latest && (
     <div className="rounded-xl border border-sky-700/50 bg-sky-950/30 p-4 text-sm">
       <p className="font-semibold text-sky-200">
-        {latest.status === "pending" && "📤 Documentos enviados · esperando revisión"}
-        {latest.status === "rejected" && "❌ Verificación rechazada"}
-        {latest.status === "verified" && "✅ Identidad verificada"}
+        {latest.status === "pending" && <><Send size={15} aria-hidden className="mr-1 inline align-[-3px]" />Documentos enviados · esperando revisión</>}
+        {latest.status === "rejected" && <><Ban size={15} aria-hidden className="mr-1 inline align-[-3px]" />Verificación rechazada</>}
+        {latest.status === "verified" && <><CircleCheck size={15} aria-hidden className="mr-1 inline align-[-3px]" />Identidad verificada</>}
       </p>
       <p className="mt-1 text-xs text-neutral-400">
         Enviado el {new Date(latest.created_at).toLocaleString("es-CL")}
@@ -1019,7 +1019,7 @@ function MediaManager({
         <div className="rounded-lg border border-amber-700/40 bg-amber-950/20 px-3 py-2 text-xs text-amber-200">
           En tu plan solo se muestran las primeras <strong>{photoLimit} fotos</strong> y{" "}
           <strong>{videoLimit} video</strong> en tu perfil público. Las demás quedan
-          guardadas y reaparecen si vuelves al plan <strong>Destacado</strong> ⭐.
+          guardadas y reaparecen si vuelves al plan <strong>Destacado</strong>.
         </div>
       )}
       {/* Existentes */}
@@ -1271,7 +1271,7 @@ function PaymentBox({ info }: { info: string }) {
   if (!info.trim()) return null;
   return (
     <div className="mt-3 rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-xs">
-      <p className="mb-1 font-semibold text-neutral-300">💳 Datos para tu transferencia</p>
+      <p className="mb-1 font-semibold text-neutral-300"><CreditCard size={15} aria-hidden className="mr-1 inline align-[-3px]" />Datos para tu transferencia</p>
       <p className="whitespace-pre-line text-neutral-400">{info}</p>
     </div>
   );
@@ -1611,7 +1611,7 @@ function VisibilityBanner({
     if (profile.pending_verification) {
       return (
         <div className="rounded-xl border border-sky-700/50 bg-sky-950/30 px-4 py-3 text-sm text-sky-200">
-          📤 <strong>Documentos en revisión.</strong> El admin los está validando;
+          <Send size={15} aria-hidden className="mr-1 inline align-[-3px]" /><strong>Documentos en revisión.</strong> El admin los está validando;
           te avisaremos por notificación cuando se apruebe. Esto puede tardar
           unas horas.
         </div>
@@ -1629,7 +1629,7 @@ function VisibilityBanner({
     const reason = profile.latest_verification?.rejection_reason?.trim();
     return (
       <div className="rounded-xl border border-red-700/50 bg-red-950/30 px-4 py-3 text-sm text-red-200">
-        <p className="font-semibold">❌ Tu verificación fue rechazada</p>
+        <p className="font-semibold"><Ban size={15} aria-hidden className="mr-1 inline align-[-3px]" />Tu verificación fue rechazada</p>
         {reason ? (
           <p className="mt-1">
             <span className="text-red-300/80">Motivo del admin: </span>
@@ -1673,7 +1673,7 @@ function VisibilityBanner({
     }
     return (
       <div className="rounded-xl border border-emerald-700/50 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-200">
-        ✅ <strong>Tu anuncio está activo y visible.</strong> Quedan{" "}
+        <CircleCheck size={15} aria-hidden className="mr-1 inline align-[-3px]" /><strong>Tu anuncio está activo y visible.</strong> Quedan{" "}
         <strong>{d} días</strong> · vence el {date}.
       </div>
     );
@@ -1684,7 +1684,7 @@ function VisibilityBanner({
     const left = hoursLeft > 48 ? `${Math.ceil(hoursLeft / 24)} días` : `${hoursLeft} h`;
     return (
       <div className="rounded-xl border border-[#caa24a]/40 bg-[#e9c15c]/[0.06] px-4 py-3 text-sm text-[#e9c15c]">
-        🎁 <strong>Tu período gratis está activo</strong> · tu perfil es visible{" "}
+        <Gift size={15} aria-hidden className="mr-1 inline align-[-3px]" /><strong>Tu período gratis está activo</strong> · tu perfil es visible{" "}
         <strong>{left}</strong> más, sin pagar. Antes de que termine, elige un plan y
         sube tu comprobante para seguir visible.
       </div>
@@ -1864,7 +1864,7 @@ function StoriesPanel({ publications }: { publications: Publication[] }) {
 
       {!eligible && (
         <div className="mt-3 rounded-lg border border-[#caa24a]/40 bg-[#e9c15c]/[0.06] px-3 py-2.5 text-xs text-[#e9c15c]">
-          ⭐ <strong>Las historias son del plan Destacado.</strong> Mejora tu plan para
+          <Sparkles size={14} aria-hidden className="mr-1 inline align-[-2px] text-[#e9c15c]" /><strong>Las historias son del plan Destacado.</strong> Mejora tu plan para
           publicar historias de 24h y aparecer de primera.
         </div>
       )}

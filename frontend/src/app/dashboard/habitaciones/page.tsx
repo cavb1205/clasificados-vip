@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiRequestError, auth, rooms, type PublicRoom } from "@/lib/client-api";
+import { Sparkles } from "lucide-react";
 
 const CLP = new Intl.NumberFormat("es-CL", {
   style: "currency",
@@ -169,7 +170,7 @@ export default function RoomsBrowsePage() {
                   : "border-neutral-700 text-neutral-300 hover:border-pink-500"
               }`}
             >
-              🟢 Disponibles ahora
+              <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full bg-emerald-400 align-middle" />Disponibles ahora
             </button>
           </div>
 
@@ -208,14 +209,14 @@ function RoomCard({ room }: { room: PublicRoom }) {
           )}
           {room.is_available_now && (
             <span className="absolute left-2 top-2 rounded-full bg-emerald-500/95 px-2 py-0.5 text-[11px] font-semibold text-white">
-              🟢 Disponible ahora
+              <span aria-hidden className="mr-1 inline-block size-1.5 rounded-full bg-white align-middle" />Disponible ahora
             </span>
           )}
         </div>
         <div className="space-y-2 p-4">
           <div className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:justify-between">
             <p className="min-w-0 font-semibold">
-              {room.is_featured && <span className="mr-1 text-amber-300">⭐</span>}
+              {room.is_featured && <Sparkles size={14} aria-hidden className="mr-1 inline align-[-2px] text-[#e9c15c]" />}
               {room.title}
             </p>
             <p className="whitespace-nowrap text-sm font-medium text-pink-300">

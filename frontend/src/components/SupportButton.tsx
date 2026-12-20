@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { auth, dashboard } from "@/lib/client-api";
 import { telegramSupportLink } from "@/lib/contact-links";
+import { Send } from "lucide-react";
 
 /**
  * Botón flotante de soporte por Telegram. Solo se muestra a modelos y
@@ -58,7 +59,7 @@ export function SupportButton() {
       aria-label="Abrir soporte por Telegram en una nueva pestaña"
       className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full border border-sky-500/50 bg-sky-600/90 px-4 py-3 text-sm font-medium text-white shadow-lg backdrop-blur transition hover:-translate-y-0.5 hover:bg-sky-500"
     >
-      <span aria-hidden className="text-lg leading-none">✈️</span>
+      <Send size={18} aria-hidden />
       <span className="hidden sm:inline">Soporte</span>
     </a>
   );

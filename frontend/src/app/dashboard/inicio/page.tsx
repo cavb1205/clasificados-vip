@@ -8,6 +8,7 @@ import { auth, dashboard } from "@/lib/client-api";
 import { toast } from "@/components/Toaster";
 import { PlanPicker } from "@/components/PlanPicker";
 import type { Plan } from "@/lib/types";
+import { Ban, CircleCheck, CreditCard, Send, Video } from "lucide-react";
 
 const MAX_IMG_MB = 10;
 const MAX_VIDEO_MB = 50;
@@ -169,7 +170,7 @@ const inputCls =
 
 function WelcomeStep({ onNext }: { onNext: () => void }) {
   return (
-    <Card title="¡Bienvenida! 👋" intro="En 4 pasos quedas lista y visible. Te guiamos en cada uno; toma unos minutos.">
+    <Card title="¡Bienvenida!" intro="En 4 pasos quedas lista y visible. Te guiamos en cada uno; toma unos minutos.">
       <ol className="space-y-3 text-sm">
         {[
           ["1", "Tu perfil", "Nombre, ciudad y cómo te contactan."],
@@ -323,7 +324,7 @@ function KycStep({ submitted, status, onDone, onSkip }: { submitted: boolean; st
       <Card title="Tu identidad" intro="Verificamos tu identidad para proteger la plataforma. Es privado.">
         <div className="rounded-xl border border-sky-700/50 bg-sky-950/30 p-4 text-sm">
           <p className="font-semibold text-sky-200">
-            {status === "verified" ? "✅ Identidad verificada" : status === "rejected" ? "❌ Verificación rechazada" : "📤 Documentos en revisión"}
+            {status === "verified" ? <><CircleCheck size={15} aria-hidden className="mr-1 inline align-[-3px]" />Identidad verificada</> : status === "rejected" ? <><Ban size={15} aria-hidden className="mr-1 inline align-[-3px]" />Verificación rechazada</> : <><Send size={15} aria-hidden className="mr-1 inline align-[-3px]" />Documentos en revisión</>}
           </p>
           <p className="mt-1 text-xs text-neutral-400">
             {status === "pending" && "Te avisaremos por notificación cuando se apruebe (suele tardar pocas horas)."}
@@ -343,7 +344,7 @@ function KycStep({ submitted, status, onDone, onSkip }: { submitted: boolean; st
     <Card title="Tu identidad" intro="Obligatorio para publicar. Tus documentos se guardan cifrados y solo los ve el equipo de verificación.">
       {challenge && (
         <div className="mb-3 rounded-xl border border-amber-700/50 bg-amber-950/30 p-3 text-sm text-amber-100">
-          📹 En tu <strong>video</strong>, mira a la cámara y di en voz alta:
+          <Video size={15} aria-hidden className="mr-1 inline align-[-3px]" />En tu <strong>video</strong>, mira a la cámara y di en voz alta:
           <p className="mt-1 rounded-lg bg-black/30 px-3 py-2 font-medium text-amber-200">“{challenge.statement}”</p>
         </div>
       )}
@@ -457,11 +458,11 @@ function AdStep({ plans, pubs, onChange, onNext }: { plans: Plan[]; pubs: Pub[];
       {existing ? (
         <div className="space-y-3">
           <div className="rounded-xl border border-emerald-700/50 bg-emerald-950/30 p-4 text-sm text-emerald-200">
-            ✅ ¡Anuncio creado! Ahora <strong>transfiere</strong> y sube tu <strong>comprobante</strong> desde tu panel para activarlo.
+            <CircleCheck size={15} aria-hidden className="mr-1 inline align-[-3px]" />¡Anuncio creado! Ahora <strong>transfiere</strong> y sube tu <strong>comprobante</strong> desde tu panel para activarlo.
           </div>
           {payInfo.trim() && (
             <div className="rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-xs">
-              <p className="mb-1 font-semibold text-neutral-300">💳 Datos para tu transferencia</p>
+              <p className="mb-1 font-semibold text-neutral-300"><CreditCard size={15} aria-hidden className="mr-1 inline align-[-3px]" />Datos para tu transferencia</p>
               <p className="whitespace-pre-line text-neutral-400">{payInfo}</p>
             </div>
           )}
@@ -479,7 +480,7 @@ function AdStep({ plans, pubs, onChange, onNext }: { plans: Plan[]; pubs: Pub[];
 function DoneStep({ profile }: { profile: ProfileLite | null }) {
   const verified = profile?.verification_status === "verified";
   return (
-    <Card title="¡Todo listo! 🎉" intro={verified ? "Tu perfil ya está visible." : "Cuando aprobemos tu identidad, tu perfil quedará visible automáticamente."}>
+    <Card title="¡Todo listo!" intro={verified ? "Tu perfil ya está visible." : "Cuando aprobemos tu identidad, tu perfil quedará visible automáticamente."}>
       <p className="text-sm text-neutral-400">
         Desde tu panel puedes editar todo, gestionar tus fotos y anuncios, ver tus estadísticas y responder reseñas.
       </p>

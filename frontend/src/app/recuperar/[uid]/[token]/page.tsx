@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { apiFetch } from "@/lib/client-api";
+import { CircleCheck } from "lucide-react";
 
 export default function ResetPasswordPage() {
   const params = useParams<{ uid: string; token: string }>();
@@ -43,7 +44,7 @@ export default function ResetPasswordPage() {
   if (done) {
     return (
       <div className="mx-auto max-w-sm rounded-xl border border-emerald-700/50 bg-emerald-950/30 p-6 text-center">
-        <p className="font-semibold text-emerald-200">✅ Contraseña actualizada</p>
+        <p className="font-semibold text-emerald-200"><CircleCheck size={15} aria-hidden className="mr-1 inline align-[-3px]" />Contraseña actualizada</p>
         <p className="mt-1 text-sm text-emerald-300/80">
           Te redirigimos al login…
         </p>

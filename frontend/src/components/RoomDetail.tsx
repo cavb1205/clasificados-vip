@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { rooms, type PublicRoom } from "@/lib/client-api";
+import { Sparkles } from "lucide-react";
 
 const CLP = new Intl.NumberFormat("es-CL", {
   style: "currency",
@@ -83,7 +84,7 @@ export function RoomDetail({ room }: { room: PublicRoom }) {
       <div className="space-y-3 p-5">
         <div className="flex flex-col items-start justify-between gap-2 sm:flex-row">
           <h1 className="min-w-0 text-xl font-semibold">
-            {room.is_featured && <span className="mr-1 text-amber-300">⭐</span>}
+            {room.is_featured && <Sparkles size={14} aria-hidden className="mr-1 inline align-[-2px] text-[#e9c15c]" />}
             {room.title}
           </h1>
           <p className="whitespace-nowrap text-sm font-medium text-pink-300">
@@ -95,7 +96,7 @@ export function RoomDetail({ room }: { room: PublicRoom }) {
         </p>
         {room.is_available_now && (
           <span className="inline-block rounded-full bg-emerald-600/20 px-2 py-0.5 text-xs font-medium text-emerald-300">
-            🟢 Disponible ahora
+            <span aria-hidden className="mr-1.5 inline-block size-2 rounded-full bg-emerald-400 align-middle" />Disponible ahora
           </span>
         )}
         {room.description && <p className="whitespace-pre-line text-sm text-neutral-200">{room.description}</p>}

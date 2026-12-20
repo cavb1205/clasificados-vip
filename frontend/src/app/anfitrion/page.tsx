@@ -13,6 +13,7 @@ import {
   type RoomPlan,
 } from "@/lib/client-api";
 import { toast } from "@/components/Toaster";
+import { CreditCard, Sparkles } from "lucide-react";
 
 const CLP = new Intl.NumberFormat("es-CL", {
   style: "currency",
@@ -240,7 +241,7 @@ function PlanPanel({ host, plans, onChange }: { host: HostProfile; plans: RoomPl
           · {host.used_slots}/{host.plan_slots} habitaciones publicadas
           {host.available_slots > 0 && ` · ${host.available_slots} cupo(s) libre(s)`}
           {host.plan_expires_at && ` · vence ${new Date(host.plan_expires_at).toLocaleDateString("es-CL")}`}
-          {host.plan_featured && " · incluye destacado ⭐"}
+          {host.plan_featured && " · incluye destacado"}
         </p>
       ) : (
         <p className="text-sm text-amber-400">
@@ -255,7 +256,7 @@ function PlanPanel({ host, plans, onChange }: { host: HostProfile; plans: RoomPl
           <option value="">{host.subscription_active ? "Renovar / cambiar plan…" : "Elegir plan…"}</option>
           {plans.map((p) => (
             <option key={p.id} value={p.id}>
-              {p.name} · {CLP.format(p.price)} · {p.max_listings} hab · {p.duration_days}d{p.includes_featured ? " · ⭐" : ""}
+              {p.name} · {CLP.format(p.price)} · {p.max_listings} hab · {p.duration_days}d{p.includes_featured ? " · con destacado" : ""}
             </option>
           ))}
         </select>
@@ -268,7 +269,7 @@ function PlanPanel({ host, plans, onChange }: { host: HostProfile; plans: RoomPl
 
       {planId && payInfo.trim() && (
         <div className="rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-xs">
-          <p className="mb-1 font-semibold text-neutral-300">💳 Transfiere a estos datos y luego sube tu comprobante</p>
+          <p className="mb-1 font-semibold text-neutral-300"><CreditCard size={15} aria-hidden className="mr-1 inline align-[-3px]" />Transfiere a estos datos y luego sube tu comprobante</p>
           <p className="whitespace-pre-line text-neutral-400">{payInfo}</p>
         </div>
       )}
@@ -421,7 +422,7 @@ function RoomCard({ room, host, onChange }: { room: RoomListing; host: HostProfi
         <div>
           <p className="font-semibold">
             {room.title}
-            {room.is_featured && <span className="ml-2 text-xs text-amber-300">⭐ Destacada</span>}
+            {room.is_featured && <span className="ml-2 inline-flex items-center gap-1 text-xs text-[#e9c15c]"><Sparkles size={12} aria-hidden /> Destacada</span>}
           </p>
           <p className="text-sm text-neutral-400">
             {room.city ?? "—"}{room.sector && ` · ${room.sector}`} · {CLP.format(room.price)} {PERIOD_LABEL[room.price_period]}
@@ -464,7 +465,7 @@ function RoomCard({ room, host, onChange }: { room: RoomListing; host: HostProfi
                   : "border border-emerald-600/60 text-emerald-300 hover:bg-emerald-600/20"
               }`}
               title="Marca la pieza como disponible ahora por 2 horas">
-              {room.is_available_now ? "🟢 Disponible (quitar)" : "Marcar disponible"}
+              {room.is_available_now ? "Disponible · quitar" : "Marcar disponible"}
             </button>
           )}
           {room.status === "active" && (
