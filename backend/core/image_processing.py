@@ -30,14 +30,32 @@ def _strip_exif(image: Image.Image) -> Image.Image:
     return clean
 
 
+# El servidor (Debian slim) no trae Arial: antes caía a la fuente bitmap por
+# defecto de 10 px y la marca de agua era casi invisible. Probamos fuentes
+# reales y, como último recurso, la fuente escalable que incluye Pillow.
+_FONT_CANDIDATES = (
+    "DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "Arial Bold.ttf",
+    "Arial.ttf",
+)
+
+
+def _watermark_font(size: int):
+    for candidate in _FONT_CANDIDATES:
+        try:
+            return ImageFont.truetype(candidate, size)
+        except OSError:
+            continue
+    return ImageFont.load_default(size=size)
+
+
 def _apply_watermark(image: Image.Image) -> Image.Image:
     rgba = image.convert("RGBA")
     overlay = Image.new("RGBA", rgba.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay)
-    try:
-        font = ImageFont.truetype("Arial.ttf", max(16, rgba.width // 22))
-    except OSError:
-        font = ImageFont.load_default()
+    font = _watermark_font(max(16, rgba.width // 22))
 
     bbox = draw.textbbox((0, 0), WATERMARK_TEXT, font=font)
     text_w, text_h = bbox[2] - bbox[0], bbox[3] - bbox[1]

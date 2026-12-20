@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { auth, panelHrefFor } from "@/lib/client-api";
@@ -12,6 +12,22 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // Por qué llegó aquí (p. ej. tocó "Guardar" sin sesión) y a dónde vuelve.
+  const [motivo, setMotivo] = useState("");
+  const [next, setNext] = useState<string | null>(null);
+
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMotivo(sp.get("motivo") ?? "");
+    setNext(safeReturnPath(sp.get("next")));
+  }, []);
+
+  const MOTIVOS: Record<string, string> = {
+    favoritos: "Para guardar favoritas necesitas una cuenta. Es gratis y nadie ve tu correo.",
+    resena: "Para dejar una reseña necesitas una cuenta. Es gratis y tu nombre se muestra abreviado.",
+  };
+  const registerHref = `/registro?rol=cliente${next ? `&next=${encodeURIComponent(next)}` : ""}`;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -32,6 +48,15 @@ export default function LoginPage() {
   return (
     <form onSubmit={onSubmit} className="mx-auto max-w-sm space-y-4">
       <h1 className="text-2xl font-bold">Ingresar</h1>
+      {MOTIVOS[motivo] && (
+        <div className="rounded-xl border border-[#caa24a]/40 bg-[#e9c15c]/[0.06] p-3 text-sm text-[#f3e3b5]">
+          <p>{MOTIVOS[motivo]}</p>
+          <Link href={registerHref} className="btn-gold mt-3 inline-block rounded-full px-4 py-1.5 text-sm font-semibold">
+            Crear cuenta gratis
+          </Link>
+          <p className="mt-2 text-xs opacity-80">¿Ya tienes cuenta? Ingresa abajo.</p>
+        </div>
+      )}
       <label htmlFor="login-email" className="sr-only">Correo electrónico</label>
       <input
         id="login-email"
@@ -70,6 +95,12 @@ export default function LoginPage() {
       >
         ¿Olvidaste tu contraseña?
       </Link>
+      <p className="border-t border-neutral-800 pt-4 text-center text-sm text-neutral-400">
+        ¿No tienes cuenta?{" "}
+        <Link href={motivo ? registerHref : "/registro"} className="text-pink-300 underline underline-offset-2">
+          Créala gratis
+        </Link>
+      </p>
     </form>
   );
 }

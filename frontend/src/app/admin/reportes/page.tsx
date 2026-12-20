@@ -23,6 +23,9 @@ interface ProfileReportRow {
   stage_name: string;
   is_suspended: boolean;
   reporter_email: string | null;
+  category?: string;
+  category_label?: string;
+  is_urgent?: boolean;
   reason: string;
   created_at: string;
 }
@@ -238,14 +241,16 @@ export default function AdminReportesPage() {
         ) : (
           <ul className="mt-3 space-y-2">
             {profileReports.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neutral-800 bg-neutral-900 p-4">
+              <li key={r.id} className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-neutral-900 p-4 ${r.is_urgent ? "border-red-600/70" : "border-neutral-800"}`}>
                 <div className="min-w-0">
                   <p className="font-medium">
+                    {r.is_urgent && <span className="mr-2 rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">URGENTE</span>}
                     <Link href={`/perfil/${r.profile_slug}`} className="hover:text-pink-300">{r.stage_name}</Link>
                     {r.is_suspended && <span className="ml-2 rounded-full bg-red-600/20 px-2 py-0.5 text-xs text-red-300">Suspendido</span>}
                   </p>
                   <p className="text-xs text-neutral-500">
-                    {new Date(r.created_at).toLocaleString("es-CL")} · {r.reason || "sin motivo"}
+                    {r.category_label && <span className={r.is_urgent ? "text-red-300" : "text-neutral-300"}>{r.category_label} · </span>}
+                    {new Date(r.created_at).toLocaleString("es-CL")} · {r.reason || "sin detalle"}
                     {r.reporter_email && ` · por ${r.reporter_email}`}
                   </p>
                 </div>

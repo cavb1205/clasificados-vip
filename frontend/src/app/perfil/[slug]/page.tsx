@@ -225,7 +225,7 @@ export default async function ProfilePage({ params }: { params: Params }) {
           </dl>
 
           <div className="mt-4">
-            <ProfileActions slug={slug} />
+            <ProfileActions slug={slug} name={profile.stage_name} />
           </div>
 
           {profile.description && (

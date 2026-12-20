@@ -3,15 +3,17 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { dashboard } from "@/lib/client-api";
+import { ReportDialog } from "@/components/ReportDialog";
 
 /** Botones de favorito (♥) y reportar para la página de un perfil. */
-export function ProfileActions({ slug }: { slug: string }) {
+export function ProfileActions({ slug, name = "este perfil" }: { slug: string; name?: string }) {
   const router = useRouter();
   const [authed, setAuthed] = useState<boolean | null>(null);
   const [fav, setFav] = useState(false);
   const [busy, setBusy] = useState(false);
   const [reportMsg, setReportMsg] = useState("");
   const [actionError, setActionError] = useState("");
+  const [reportOpen, setReportOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -31,7 +33,7 @@ export function ProfileActions({ slug }: { slug: string }) {
 
   async function toggleFav() {
     if (authed === false) {
-      router.push(`/login?next=/perfil/${slug}`);
+      router.push(`/login?next=${encodeURIComponent(`/perfil/${slug}`)}&motivo=favoritos`);
       return;
     }
     setBusy(true);
@@ -46,17 +48,6 @@ export function ProfileActions({ slug }: { slug: string }) {
     }
   }
 
-  async function report() {
-    const reason = window.prompt("¿Por qué reportas este perfil? (opcional)");
-    if (reason === null) return;
-    try {
-      await dashboard.reportProfile(slug, reason);
-      setReportMsg("Gracias, recibimos tu reporte.");
-      setActionError("");
-    } catch {
-      setActionError("No se pudo enviar el reporte.");
-    }
-  }
 
   return (
     <div className="flex items-center gap-2">
@@ -80,11 +71,22 @@ export function ProfileActions({ slug }: { slug: string }) {
       ) : (
         <button
           type="button"
-          onClick={report}
+          onClick={() => setReportOpen(true)}
           className="rounded-full border border-neutral-800 px-3 py-2 text-xs text-neutral-500 hover:border-red-500 hover:text-red-400"
         >
           Reportar
         </button>
+      )}
+      {reportOpen && (
+        <ReportDialog
+          slug={slug}
+          name={name}
+          onClose={() => setReportOpen(false)}
+          onSent={() => {
+            setReportOpen(false);
+            setReportMsg("Gracias, recibimos tu reporte.");
+          }}
+        />
       )}
     </div>
   );

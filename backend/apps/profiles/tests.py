@@ -819,3 +819,47 @@ class PauseProfileTests(APITestCase):
 
     def test_requires_boolean(self):
         self.assertEqual(self._pause("si").status_code, 400)
+
+
+class ReportCategoryTests(APITestCase):
+    def setUp(self):
+        from .models import SiteConfig
+
+        cfg = SiteConfig.get()
+        cfg.trial_days = 30
+        cfg.save()
+        u = User.objects.create_user(username="r", email="r@example.com", password="x", role="model")
+        self.profile = ModelProfile.objects.create(
+            user=u, stage_name="Rita", age=25,
+            verification_status=ModelProfile.VerificationStatus.VERIFIED,
+            verified_at=timezone.now(),
+        )
+        self.url = f"/api/v1/profiles/{self.profile.slug}/report/"
+
+    def test_category_saved_and_urgent_notifies_admins(self):
+        from django.core import mail
+
+        r = self.client.post(self.url, {"category": "minor", "reason": "parece de 16"}, format="json")
+        self.assertEqual(r.status_code, 201)
+        report = ProfileReport.objects.get()
+        self.assertTrue(report.is_urgent)
+        self.assertTrue(any("URGENTE" in m.subject for m in mail.outbox))
+
+    def test_invalid_category_rejected_and_default_other(self):
+        self.assertEqual(self.client.post(self.url, {"category": "xx"}, format="json").status_code, 400)
+        self.client.post(self.url, {"reason": "spam"}, format="json")
+        self.assertEqual(ProfileReport.objects.get().category, "other")
+
+    def test_admin_queue_lists_urgent_first(self):
+        self.client.post(self.url, {"category": "scam"}, format="json")
+        self.client.post(self.url, {"category": "minor"}, format="json")
+        self.client.post(self.url, {"category": "other"}, format="json")
+        staff = User.objects.create_user(
+            username="adm", email="adm@example.com", password="x", is_staff=True, role="admin"
+        )
+        self.client.force_authenticate(staff)
+        data = self.client.get("/api/v1/admin/profile-reports/").json()
+        rows = data["results"] if isinstance(data, dict) else data
+        self.assertEqual(rows[0]["category"], "minor")
+        self.assertTrue(rows[0]["is_urgent"])
+        self.assertEqual(rows[0]["category_label"], "Podría ser menor de edad")

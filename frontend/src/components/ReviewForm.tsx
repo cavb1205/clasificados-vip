@@ -38,7 +38,7 @@ export function ReviewForm({ slug }: { slug: string }) {
     return (
       <button
         type="button"
-        onClick={() => router.push(`/login?next=/perfil/${slug}`)}
+        onClick={() => router.push(`/login?next=${encodeURIComponent(`/perfil/${slug}`)}&motivo=resena`)}
         className="mt-4 rounded-full border border-neutral-700 px-5 py-2.5 text-sm text-neutral-300 hover:border-pink-500 hover:text-pink-300"
       >
         Inicia sesión para dejar una reseña

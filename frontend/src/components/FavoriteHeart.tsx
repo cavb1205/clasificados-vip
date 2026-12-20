@@ -31,7 +31,7 @@ export function FavoriteHeart({ slug, className = "" }: { slug: string; classNam
     e.preventDefault();
     e.stopPropagation();
     if (isAuthed() === false) {
-      router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+      router.push(`/login?next=${encodeURIComponent(window.location.pathname)}&motivo=favoritos`);
       return;
     }
     setBusy(true);
@@ -39,7 +39,7 @@ export function FavoriteHeart({ slug, className = "" }: { slug: string; classNam
       await toggleFavorite(slug);
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 401) {
-        router.push(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+        router.push(`/login?next=${encodeURIComponent(window.location.pathname)}&motivo=favoritos`);
       } else {
         toast("No se pudo actualizar el favorito. Inténtalo nuevamente.", "error");
       }

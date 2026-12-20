@@ -367,10 +367,14 @@ class PublicProfileListView(generics.ListAPIView):
         if params.get("available_now") == "true":
             qs = qs.filter(available_until__gt=timezone.now())
 
-        # Búsqueda libre.
-        q = (params.get("q") or "").strip()
+        # Búsqueda libre: entiende comunas, categoría, servicios y nombre
+        # (ver apps/profiles/search.py). El plan se devuelve en la respuesta.
+        q = (params.get("q") or "").strip()[:120]
+        self.search_plan = None
         if q:
-            qs = qs.filter(Q(stage_name__icontains=q) | Q(description__icontains=q))
+            from .search import apply_search
+
+            qs, self.search_plan = apply_search(qs, q)
 
         # Filtros adicionales por etiquetas (servicios, extras, características).
         # Acepta tanto el alias histórico `service=` como el nuevo `tag=`.
@@ -400,6 +404,14 @@ class PublicProfileListView(generics.ListAPIView):
         # nulls_last: en Postgres, DESC pone primero los NULL (perfiles sin
         # reseñas antes que los mejor valorados).
         return qs.order_by("-is_featured", F("rating_average").desc(nulls_last=True), "-created_at")
+
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        plan = getattr(self, "search_plan", None)
+        if plan is not None and isinstance(response.data, dict):
+            response.data["search"] = plan.describe()
+        return response
 
 
 class ProfileSlugsView(APIView):
@@ -750,8 +762,25 @@ class ProfileReportView(APIView):
     def post(self, request, slug):
         profile = _get_profile_or_404(slug)
         reason = request_text(request.data, "reason", max_length=200)
+        category = request_text(request.data, "category", max_length=20) or ProfileReport.Category.OTHER
+        if category not in ProfileReport.Category.values:
+            return Response({"detail": "Motivo de reporte inválido."}, status=status.HTTP_400_BAD_REQUEST)
         reporter = request.user if request.user.is_authenticated else None
-        ProfileReport.objects.create(profile=profile, reporter=reporter, reason=reason)
+        report = ProfileReport.objects.create(
+            profile=profile, reporter=reporter, reason=reason, category=category
+        )
+        if report.is_urgent:
+            from core.notifications import notify_admins
+
+            notify_admins(
+                subject=f"URGENTE · Reporte: {report.get_category_display()} · {profile.stage_name}",
+                message=(
+                    f"Perfil: {profile.stage_name} (/perfil/{profile.slug})\n"
+                    f"Motivo: {report.get_category_display()}\n"
+                    f"Detalle: {reason or '(sin detalle)'}\n"
+                    "Revísalo cuanto antes en /admin/reportes."
+                ),
+            )
         return Response({"detail": "Gracias por el reporte."}, status=status.HTTP_201_CREATED)
 
 
@@ -760,11 +789,14 @@ class AdminProfileReportSerializer(drf_serializers.ModelSerializer):
     stage_name = drf_serializers.CharField(source="profile.stage_name", read_only=True)
     is_suspended = drf_serializers.BooleanField(source="profile.is_suspended", read_only=True)
     reporter_email = drf_serializers.CharField(source="reporter.email", read_only=True, default=None)
+    category_label = drf_serializers.CharField(source="get_category_display", read_only=True)
+    is_urgent = drf_serializers.BooleanField(read_only=True)
 
     class Meta:
         model = ProfileReport
         fields = ["id", "profile_slug", "stage_name", "is_suspended",
-                  "reporter_email", "reason", "created_at"]
+                  "reporter_email", "category", "category_label", "is_urgent",
+                  "reason", "created_at"]
 
 
 class AdminProfileReportQueueView(generics.ListAPIView):
@@ -773,7 +805,18 @@ class AdminProfileReportQueueView(generics.ListAPIView):
     permission_classes = [_IsModerator]
 
     def get_queryset(self):
-        return ProfileReport.objects.select_related("profile", "reporter").order_by("-created_at")
+        from django.db.models import Case, IntegerField, Value, When
+
+        # Urgentes (posible menor, coacción) primero; luego los más nuevos.
+        urgent_first = Case(
+            When(category__in=list(ProfileReport.URGENT), then=Value(0)),
+            default=Value(1),
+            output_field=IntegerField(),
+        )
+        return (
+            ProfileReport.objects.select_related("profile", "reporter")
+            .order_by(urgent_first, "-created_at")
+        )
 
 
 class AdminProfileReportActionView(generics.GenericAPIView):

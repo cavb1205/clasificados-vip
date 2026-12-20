@@ -371,6 +371,17 @@ class Favorite(models.Model):
 class ProfileReport(models.Model):
     """Reporte de un perfil por contenido inapropiado. Cola de revisión admin."""
 
+    class Category(models.TextChoices):
+        MINOR = "minor", "Podría ser menor de edad"
+        FAKE_PHOTOS = "fake_photos", "Fotos falsas o de otra persona"
+        SCAM = "scam", "Estafa o pide pago por adelantado"
+        WRONG_CONTACT = "wrong_contact", "El contacto no funciona o es de otra persona"
+        COERCION = "coercion", "Parece que la obligan o no actúa por voluntad propia"
+        OTHER = "other", "Otro motivo"
+
+    # Motivos graves: van primero en la cola y avisan a los admins al llegar.
+    URGENT = {Category.MINOR, Category.COERCION}
+
     profile = models.ForeignKey(
         ModelProfile, on_delete=models.CASCADE, related_name="reports"
     )
@@ -378,6 +389,7 @@ class ProfileReport(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
         related_name="profile_reports",
     )
+    category = models.CharField(max_length=20, choices=Category.choices, default=Category.OTHER)
     reason = models.CharField(max_length=200, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -386,3 +398,7 @@ class ProfileReport(models.Model):
 
     def __str__(self) -> str:
         return f"Reporte de {self.profile.stage_name}"
+
+    @property
+    def is_urgent(self) -> bool:
+        return self.category in self.URGENT

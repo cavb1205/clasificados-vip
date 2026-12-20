@@ -99,8 +99,20 @@ export function CityPicker({
           </div>
           <ul className="max-h-64 overflow-y-auto py-1" role="listbox" aria-label="Comunas y regiones">
             {filtered.length === 0 ? (
-              <li className="px-4 py-3 text-sm text-neutral-500">
-                Sin resultados.
+              // La lista solo trae comunas con perfiles: si escribe una sin
+              // perfiles (p. ej. Providencia), la búsqueda sugiere las cercanas.
+              <li className="space-y-2 px-4 py-3 text-sm text-neutral-400">
+                <p>Aún no hay perfiles en «{q.trim()}».</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    router.push(`/buscar?q=${encodeURIComponent(q.trim())}`);
+                  }}
+                  className="font-medium text-[#e9c15c] underline underline-offset-2"
+                >
+                  Ver comunas cercanas
+                </button>
               </li>
             ) : (
               filtered.map((c) => {

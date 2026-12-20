@@ -493,8 +493,8 @@ export const dashboard = {
   myFavorites: () => apiFetch<unknown[]>("/me/favorites/"),
   favoriteToggle: (slug: string) =>
     apiFetch<{ favorited: boolean }>(`/profiles/${encodeURIComponent(slug)}/favorite/`, { method: "POST" }),
-  reportProfile: (slug: string, reason: string) =>
-    apiFetch(`/profiles/${encodeURIComponent(slug)}/report/`, { method: "POST", body: { reason } }),
+  reportProfile: (slug: string, reason: string, category = "other") =>
+    apiFetch(`/profiles/${encodeURIComponent(slug)}/report/`, { method: "POST", body: { reason, category } }),
   createReview: (data: { profile_slug: string; rating: number; comment: string }) =>
     apiFetch("/reviews/", { method: "POST", body: data }),
   myReviews: () => apiFetch<MyReview[]>("/me/reviews/"),

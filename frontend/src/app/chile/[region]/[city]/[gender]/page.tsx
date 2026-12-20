@@ -7,9 +7,10 @@ import {
   getCities,
   getProfiles,
   getServices,
+  searchProfiles,
   type ProfileQuery,
 } from "@/lib/api";
-import { SearchX, Sparkles } from "lucide-react";
+import { MapPin, SearchX, Sparkles } from "lucide-react";
 import { ProfileCard } from "@/components/ProfileCard";
 import { CityStories } from "@/components/CityStories";
 import { FiltersDrawer } from "@/components/FiltersDrawer";
@@ -147,6 +148,17 @@ export default async function CityPage({
     (availableNow ? 1 : 0);
 
   const baseHref = `/chile/${region}/${city}/${gender}`;
+
+  // Sin resultados: en vez de un callejón sin salida, ofrecer comunas de la
+  // misma región con perfiles y la misma categoría en otras comunas.
+  const isEmpty = data.results.length === 0;
+  const nearbyCities = isEmpty
+    ? allCities.filter((c) => c.region.slug === region && c.slug !== city).slice(0, 8)
+    : [];
+  const sameGenderElsewhere =
+    isEmpty && query.gender
+      ? (await searchProfiles({ gender: query.gender }).catch(() => null))?.results.slice(0, 4) ?? []
+      : [];
   const withParams = (overrides: Record<string, string | undefined>) => {
     const p = new URLSearchParams();
     query.tag?.forEach((s) => p.append("tag", s));
@@ -360,20 +372,73 @@ export default async function CityPage({
       </FiltersDrawer>
 
       <section className="mt-4 md:mt-0">
-        {data.results.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-neutral-800 px-6 py-12 text-center">
-            <SearchX size={32} aria-hidden className="mx-auto text-neutral-600" />
-            <p className="mt-3 font-medium text-neutral-200">No hay perfiles que coincidan</p>
-            <p className="mt-1 text-sm text-neutral-400">
-              Prueba con menos filtros o elige otra comuna.
-            </p>
-            {activeCount > 0 && (
-              <Link
-                href={baseHref}
-                className="mt-5 inline-block rounded-full border border-neutral-700 px-5 py-2 text-sm text-neutral-200 hover:border-pink-500"
-              >
-                Quitar filtros
-              </Link>
+        {isEmpty ? (
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-dashed border-neutral-800 px-6 py-10 text-center">
+              <SearchX size={32} aria-hidden className="mx-auto text-neutral-600" />
+              <p className="mt-3 font-medium text-neutral-200">
+                {availableNow
+                  ? `Nadie marcó "Disponible ahora" en ${cityName} en este momento`
+                  : gender !== "todos" && activeCount === 0
+                    ? `Aún no hay ${GENDER_LABEL[gender].toLowerCase()} en ${cityName}`
+                    : "No hay perfiles que coincidan"}
+              </p>
+              <p className="mt-1 text-sm text-neutral-400">
+                {availableNow
+                  ? "Puedes ver todos los perfiles y escribirles igual."
+                  : "Prueba con menos filtros o elige una comuna cercana."}
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                {activeCount > 0 && (
+                  <Link
+                    href={baseHref}
+                    className="rounded-full border border-neutral-700 px-5 py-2 text-sm text-neutral-200 hover:border-pink-500"
+                  >
+                    {availableNow && activeCount === 1 ? `Ver todos en ${cityName}` : "Quitar filtros"}
+                  </Link>
+                )}
+                {gender !== "todos" && (
+                  <Link
+                    href={`/chile/${region}/${city}/todos`}
+                    className="rounded-full btn-gold px-5 py-2 text-sm font-medium"
+                  >
+                    Ver todas las categorías en {cityName}
+                  </Link>
+                )}
+              </div>
+            </div>
+            {nearbyCities.length > 0 && (
+              <div>
+                <h2 className="mb-2 text-sm font-medium text-neutral-300">Comunas cercanas con perfiles</h2>
+                <ul className="flex flex-wrap gap-2">
+                  {nearbyCities.map((c) => (
+                    <li key={c.slug}>
+                      <Link
+                        href={`/chile/${c.region.slug}/${c.slug}/${gender}`}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-neutral-700 px-3 py-1.5 text-sm hover:border-[#caa24a]"
+                      >
+                        <MapPin size={14} aria-hidden className="text-[#e9c15c]" />
+                        {c.name}
+                        {c.profile_count ? <span className="text-neutral-500">· {c.profile_count}</span> : null}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {sameGenderElsewhere.length > 0 && (
+              <div>
+                <h2 className="mb-3 text-sm font-medium text-neutral-300">
+                  {GENDER_LABEL[gender]} en otras comunas
+                </h2>
+                <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+                  {sameGenderElsewhere.map((p) => (
+                    <li key={p.slug}>
+                      <ProfileCard profile={p} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
             )}
           </div>
         ) : (

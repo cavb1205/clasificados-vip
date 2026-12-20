@@ -80,7 +80,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
               <input
                 id="global-search"
                 name="q"
-                placeholder="Buscar perfiles…"
+                placeholder="Busca comuna, nombre o servicio…"
                 type="search"
                 className="w-full rounded-full border border-neutral-800 bg-neutral-900 px-4 py-2.5 text-base focus:border-pink-600"
               />

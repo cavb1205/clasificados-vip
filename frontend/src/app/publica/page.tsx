@@ -54,7 +54,7 @@ export default async function PublicaPage({
           Publica tu perfil con revisión de identidad y elige un plan con precio y duración informados antes de pagar.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <Link href="/registro" className="btn-gold rounded-full px-6 py-3 font-medium">
+          <Link href="/registro?rol=modelo" className="btn-gold rounded-full px-6 py-3 font-medium">
             Crear mi cuenta gratis
           </Link>
           <Link href="/login" className="rounded-full border border-neutral-700 px-6 py-3 text-neutral-200 hover:border-pink-500">
@@ -96,7 +96,7 @@ export default async function PublicaPage({
           Las primeras modelos verificadas tienen el <strong className="text-[#e9c15c]">primer mes gratis</strong> y
           posición destacada de lanzamiento. Riesgo cero.
         </p>
-        <Link href="/registro" className="btn-gold mt-5 inline-block rounded-full px-6 py-3 font-medium">
+        <Link href="/registro?rol=modelo" className="btn-gold mt-5 inline-block rounded-full px-6 py-3 font-medium">
           Crear mi cuenta
         </Link>
       </section>

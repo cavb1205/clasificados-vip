@@ -115,7 +115,7 @@ export function AuthNav() {
         Ingresar
       </Link>
       <Link
-        href="/registro"
+        href="/registro?rol=modelo"
         className="rounded-full btn-gold px-4 py-1.5 font-medium"
       >
         Publicar
