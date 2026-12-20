@@ -33,10 +33,13 @@ export function PlanPicker({
   plans,
   onChoose,
   busy,
+  currentPlanId,
 }: {
   plans: Plan[];
   onChoose: (planId: number) => void;
   busy?: boolean;
+  /** Plan ya elegido (al cambiar de plan): se marca y no se puede volver a elegir. */
+  currentPlanId?: number | null;
 }) {
   // Destacados primero para resaltar el de mayor valor.
   const ordered = [...plans].sort(
@@ -93,7 +96,7 @@ export function PlanPicker({
 
             <button
               type="button"
-              disabled={busy}
+              disabled={busy || p.id === currentPlanId}
               onClick={() => onChoose(p.id)}
               className={`mt-4 w-full rounded-full py-2.5 text-sm font-medium disabled:opacity-50 ${
                 feat
@@ -101,7 +104,7 @@ export function PlanPicker({
                   : "border border-neutral-700 text-neutral-200 hover:border-pink-500"
               }`}
             >
-              Elegir {p.name}
+              {p.id === currentPlanId ? "Tu plan actual" : `Elegir ${p.name}`}
             </button>
           </div>
         );

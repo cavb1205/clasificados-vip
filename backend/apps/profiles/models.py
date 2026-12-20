@@ -167,6 +167,10 @@ class ModelProfile(models.Model):
     # con badge verde y puede filtrarse con ?available_now=true. Auto-expira
     # solo: cualquier query con now() lo deja afuera al pasar la fecha.
     available_until = models.DateTimeField(null=True, blank=True)
+    # Avisos de fin del período gratis ya enviados (guardan la fecha de término
+    # a la que correspondían; si cambia trial_days, se recalcula solo).
+    trial_reminder_3d_for = models.DateTimeField(null=True, blank=True, editable=False)
+    trial_reminder_1d_for = models.DateTimeField(null=True, blank=True, editable=False)
     # Suspensión administrativa. Independiente de la verificación: una modelo
     # puede estar verified + suspended (oculta del público hasta liberar).
     is_suspended = models.BooleanField("suspendido", default=False)

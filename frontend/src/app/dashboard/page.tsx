@@ -12,7 +12,7 @@ import { ReferralPanel } from "@/components/ReferralPanel";
 import { MediaReorderGrid } from "@/components/MediaReorderGrid";
 import type { Plan, Region, City, Service, ServiceCategory } from "@/lib/types";
 import { CATEGORY_LABEL } from "@/lib/types";
-import { Ban, Bell, CircleCheck, CreditCard, Gift, House, LogOut, Send, Sparkles } from "lucide-react";
+import { Ban, Bell, CircleCheck, Clock, CreditCard, Eye, Gift, Hourglass, House, LogOut, Send, Sparkles, Upload } from "lucide-react";
 
 interface LatestVerification {
   id: number;
@@ -60,6 +60,13 @@ interface Publication {
   status: string;
   is_featured?: boolean;
   expires_at: string | null;
+  plan?: Plan | null;
+  latest_receipt?: {
+    status: "pending" | "approved" | "rejected";
+    note: string;
+    created_at: string;
+    reviewed_at: string | null;
+  } | null;
 }
 
 export default function DashboardPage() {
@@ -170,6 +177,18 @@ export default function DashboardPage() {
             <House size={16} aria-hidden className="inline md:mr-1.5" />
             <span className="hidden md:inline">Habitaciones</span>
           </Link>
+          {profile?.verification_status === "verified" && profile.slug && (
+            <Link
+              href={`/perfil/${profile.slug}`}
+              target="_blank"
+              className="rounded-full border border-neutral-700 px-3 py-1.5 text-sm text-neutral-300 hover:border-pink-500 hover:text-pink-300"
+              title="Ver mi perfil como lo ven los clientes"
+            >
+              <Eye size={16} aria-hidden className="inline md:mr-1.5" />
+              <span className="hidden md:inline">Ver mi perfil</span>
+              <span className="sr-only md:hidden">Ver mi perfil público</span>
+            </Link>
+          )}
           <NotificationBell />
           <button
             onClick={() => auth.logout().then(() => router.push("/"))}
@@ -185,11 +204,11 @@ export default function DashboardPage() {
       <PanelNav
         items={[
           ...(profile?.verification_status === "verified" && profile.slug ? [["panel-compartir", "Compartir"] as const] : []),
+          ["panel-estadisticas", "Estadísticas"],
           ["panel-perfil", "Perfil"],
           ["panel-verificacion", "Verificación"],
           ["panel-fotos", "Fotos"],
           ["panel-anuncios", "Anuncios"],
-          ["panel-estadisticas", "Estadísticas"],
           ...(profile?.verification_status === "verified" ? [["panel-resenas", "Reseñas"] as const] : []),
           ...(profile ? [["panel-pagos", "Pagos"] as const] : []),
         ]}
@@ -523,7 +542,7 @@ function BillingPanel() {
             {items.map((r) => (
         <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-800 bg-neutral-900 px-3 py-2 text-sm">
           <div>
-            <p className="font-medium">{CLP(r.amount)} · {r.publication_title}</p>
+            <p className="font-medium">{r.plan_name || "Anuncio"} · {CLP(r.amount ?? r.plan_price)}</p>
             <p className="text-xs text-neutral-500">
               enviado {new Date(r.created_at).toLocaleDateString("es-CL")}
               {r.note && ` · ${r.note}`}
@@ -1038,8 +1057,9 @@ function MediaManager({
               </div>
               <button
                 onClick={() => dashboard.deleteMedia(m.id).then(onChange)}
-                className="absolute right-1 top-1 rounded-full bg-black/70 px-2 py-0.5 text-xs text-red-300 opacity-0 transition group-hover:opacity-100"
+                className="absolute right-1 top-1 rounded-full bg-black/70 px-2 py-0.5 text-xs text-red-300"
                 title="Eliminar"
+                aria-label="Eliminar video"
               >
                 ✕
               </button>
@@ -1126,11 +1146,14 @@ function MediaManager({
 }
 
 const PUB_STATUS: Record<string, { label: string; cls: string }> = {
-  draft: { label: "Borrador", cls: "bg-neutral-700 text-neutral-300" },
-  pending_payment: { label: "Pendiente de pago", cls: "bg-amber-600/20 text-amber-200" },
-  active: { label: "Activa", cls: "bg-emerald-600/20 text-emerald-200" },
-  expired: { label: "Expirada", cls: "bg-red-600/20 text-red-200" },
+  draft: { label: "Falta el pago", cls: "bg-amber-600/20 text-amber-200" },
+  pending_payment: { label: "Pago en revisión", cls: "bg-sky-600/20 text-sky-200" },
+  active: { label: "Activo", cls: "bg-emerald-600/20 text-emerald-200" },
+  expired: { label: "Vencido", cls: "bg-red-600/20 text-red-200" },
 };
+
+const CLP_FMT = new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 });
+const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("es-CL");
 
 /** Días enteros que faltan hasta `expires` (negativo si ya pasó). */
 function daysLeft(expires: string | null): number | null {
@@ -1149,6 +1172,33 @@ function ExpiryLine({ expires }: { expires: string | null }) {
   return <p className={`mt-1 text-xs font-medium ${tone}`}>{txt}</p>;
 }
 
+/** "Transfiere $15.000" bien visible: lo primero que necesita saber para pagar. */
+function AmountToPay({ plan }: { plan: Plan | null | undefined }) {
+  if (!plan) return null;
+  return (
+    <p className="mt-3 text-sm text-neutral-300">
+      Monto a transferir:{" "}
+      <strong className="text-lg text-[#e9c15c]">{CLP_FMT.format(plan.price)}</strong>
+      <span className="text-neutral-500"> · {plan.name}, {plan.duration_days} días</span>
+    </p>
+  );
+}
+
+/** Aviso de comprobante rechazado con el motivo que dejó el equipo. */
+function RejectedNotice({ receipt }: { receipt: Publication["latest_receipt"] }) {
+  if (receipt?.status !== "rejected") return null;
+  return (
+    <div className="mt-3 rounded-lg border border-red-700/50 bg-red-950/30 px-3 py-2 text-xs text-red-200">
+      <p className="font-semibold">
+        <Ban size={14} aria-hidden className="mr-1 inline align-[-2px]" />
+        Tu último comprobante fue rechazado
+      </p>
+      <p className="mt-1">{receipt.note || "Revisa que el monto y los datos coincidan."}</p>
+      <p className="mt-1 text-red-300/80">Corrige y vuelve a subirlo aquí abajo.</p>
+    </div>
+  );
+}
+
 function PublicationManager({
   plans,
   publications,
@@ -1162,104 +1212,192 @@ function PublicationManager({
 }) {
   const [payInfo, setPayInfo] = useState("");
   const [renewId, setRenewId] = useState<number | null>(null);
+  const [changingId, setChangingId] = useState<number | null>(null);
+  const [upgrading, setUpgrading] = useState(false);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     dashboard.paymentInfo().then((d) => setPayInfo(d.payment_instructions)).catch(() => {});
   }, []);
 
-  async function create(planId: number) {
+  async function run(fn: () => Promise<unknown>, ok: string) {
+    setBusy(true);
     try {
-      await dashboard.createPublication({ plan_id: planId });
-      toast("Anuncio creado · ahora sube tu comprobante de pago");
+      await fn();
+      toast(ok);
+      setChangingId(null);
+      setUpgrading(false);
       onChange();
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Error al crear el anuncio", "error");
+      toast(e instanceof Error ? e.message : "No se pudo guardar", "error");
+    } finally {
+      setBusy(false);
     }
   }
+  const create = (planId: number) =>
+    run(() => dashboard.createPublication({ plan_id: planId }), "Plan elegido · ahora transfiere y sube tu comprobante");
+  const changePlan = (pubId: number, planId: number) =>
+    run(() => dashboard.updatePublication(pubId, { plan_id: planId }), "Plan cambiado");
+
+  // Los vencidos solo se muestran si no hay otro anuncio (evita historial ruidoso).
+  const current = publications.filter((p) => p.status !== "expired");
+  const visible = current.length > 0 ? current : publications.slice(0, 1);
+  const hasOpenPayment = publications.some((p) => p.status === "draft" || p.status === "pending_payment");
+  const featuredPlans = plans.filter((p) => p.includes_featured);
+  const canUpgrade =
+    !hasOpenPayment &&
+    featuredPlans.length > 0 &&
+    publications.some((p) => p.status === "active") &&
+    !publications.some((p) => p.status === "active" && p.is_featured);
+
   return (
     <div className="space-y-4">
       <ul className="space-y-3">
-        {publications.map((p) => (
-          <li key={p.id} className="rounded-xl border border-neutral-800 p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-medium">Tu anuncio</span>
-              <span className={`rounded-full px-2 py-0.5 text-xs ${PUB_STATUS[p.status]?.cls ?? "bg-neutral-800"}`}>
-                {PUB_STATUS[p.status]?.label ?? p.status}
-              </span>
-            </div>
-            {p.status === "active" && (
-              <>
-                <ExpiryLine expires={p.expires_at} />
-                {renewId === p.id ? (
-                  <div className="mt-2">
-                    <p className="text-xs text-emerald-300">
-                      Renueva por adelantado: transfiere y sube el comprobante. Al
-                      aprobarlo, los días se <strong>suman</strong> a tu vencimiento (no pierdes nada).
+        {visible.map((p) => {
+          const receipt = p.latest_receipt;
+          const renewalInReview = p.status === "active" && receipt?.status === "pending";
+          return (
+            <li key={p.id} className="rounded-xl border border-neutral-800 bg-neutral-900/40 p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className={`font-display text-lg font-semibold ${p.plan?.includes_featured ? "text-gold" : ""}`}>
+                    {p.plan?.name ?? "Tu anuncio"}
+                  </p>
+                  {p.plan && (
+                    <p className="text-xs text-neutral-500">
+                      {CLP_FMT.format(p.plan.price)} / {p.plan.duration_days} días
                     </p>
-                    <PaymentBox info={payInfo} />
-                    <ReceiptForm
-                      pubId={p.id}
-                      onUploaded={() => {
-                        setRenewId(null);
-                        onChange();
-                      }}
-                    />
-                  </div>
-                ) : (
-                  <button
-                    onClick={() => setRenewId(p.id)}
-              className="mt-2 rounded-full border border-pink-500 px-4 py-1.5 text-xs text-pink-200 hover:bg-pink-600/20"
-                  >
-                    Renovar ahora
-                  </button>
-                )}
-              </>
-            )}
-            {p.status === "draft" && (
-              <p className="mt-2 rounded-lg border border-amber-700/40 bg-amber-950/20 px-3 py-2 text-xs text-amber-200">
-                <strong>Falta el pago.</strong> Transfiere según los datos de pago y
-                sube el <strong>comprobante</strong> aquí abajo para activar tu anuncio.
-              </p>
-            )}
-            {p.status === "pending_payment" && (
-              <p className="mt-2 text-xs text-amber-300">
-                ✓ Comprobante recibido · el equipo lo está revisando. Te avisaremos al aprobarlo.
-              </p>
-            )}
-            {(p.status === "draft" || p.status === "pending_payment") && (
-              <>
-                <PaymentBox info={payInfo} />
-                <ReceiptForm pubId={p.id} onUploaded={onChange} />
-              </>
-            )}
-            {p.status === "expired" && (
-              <>
-                <p className="mt-1 text-xs text-red-300">
-                  Tu anuncio ya no se muestra. Renuévalo para volver a aparecer.
+                  )}
+                </div>
+                <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${PUB_STATUS[p.status]?.cls ?? "bg-neutral-800"}`}>
+                  {PUB_STATUS[p.status]?.label ?? p.status}
+                </span>
+              </div>
+
+              {/* Activo: vencimiento + renovar por adelantado */}
+              {p.status === "active" && (
+                <>
+                  <ExpiryLine expires={p.expires_at} />
+                  {renewalInReview ? (
+                    <p className="mt-2 text-xs text-sky-300">
+                      Renovación en revisión · enviaste tu comprobante el {fmtDate(receipt!.created_at)}.
+                      Al aprobarla, los días se suman a tu vencimiento.
+                    </p>
+                  ) : renewId === p.id ? (
+                    <div className="mt-2">
+                      <p className="text-xs text-emerald-300">
+                        Renueva por adelantado: al aprobar tu comprobante, los días se{" "}
+                        <strong>suman</strong> a tu vencimiento (no pierdes nada).
+                      </p>
+                      <AmountToPay plan={p.plan} />
+                      <PaymentBox info={payInfo} />
+                      <ReceiptForm pubId={p.id} onUploaded={() => { setRenewId(null); onChange(); }} />
+                    </div>
+                  ) : (
+                    <>
+                      <RejectedNotice receipt={receipt} />
+                      <button
+                        onClick={() => setRenewId(p.id)}
+                        className="mt-3 rounded-full border border-pink-500 px-4 py-1.5 text-sm text-pink-200 hover:bg-pink-600/20"
+                      >
+                        Renovar ahora
+                      </button>
+                    </>
+                  )}
+                </>
+              )}
+
+              {/* Falta el pago: monto, datos, comprobante y opción de cambiar plan */}
+              {p.status === "draft" && (
+                <>
+                  <RejectedNotice receipt={receipt} />
+                  {receipt?.status !== "rejected" && (
+                    <p className="mt-3 text-xs text-amber-200">
+                      <strong>Paso final:</strong> transfiere el monto a los datos de abajo y
+                      sube la foto o captura del comprobante. Te avisamos apenas lo aprobemos.
+                    </p>
+                  )}
+                  <AmountToPay plan={p.plan} />
+                  <PaymentBox info={payInfo} />
+                  <ReceiptForm pubId={p.id} onUploaded={onChange} />
+                  {changingId === p.id ? (
+                    <div className="mt-4 space-y-3 border-t border-neutral-800 pt-4">
+                      <div className="flex items-center justify-between">
+                        <p className="text-sm font-medium">Elige otro plan</p>
+                        <button onClick={() => setChangingId(null)} className="text-xs text-neutral-400 hover:text-neutral-100">
+                          Cancelar
+                        </button>
+                      </div>
+                      <PlanPicker plans={plans} onChoose={(id) => changePlan(p.id, id)} busy={busy} currentPlanId={p.plan?.id} />
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => setChangingId(p.id)}
+                      className="mt-3 text-xs text-neutral-400 underline underline-offset-2 hover:text-neutral-100"
+                    >
+                      Cambiar de plan
+                    </button>
+                  )}
+                </>
+              )}
+
+              {/* Comprobante enviado */}
+              {p.status === "pending_payment" && (
+                <p className="mt-3 text-xs text-sky-300">
+                  <CircleCheck size={14} aria-hidden className="mr-1 inline align-[-2px]" />
+                  Recibimos tu comprobante
+                  {receipt ? ` el ${fmtDate(receipt.created_at)}` : ""}. El equipo lo está revisando;
+                  te avisaremos en la campana apenas tu anuncio quede activo.
                 </p>
-                <button
-                  onClick={() =>
-                    dashboard.renewPublication(p.id).then(() => {
-                      toast("Anuncio renovado · sube tu comprobante");
-                      onChange();
-                    })
-                  }
-                  className="btn-gold mt-3 rounded-full px-4 py-1.5 text-sm font-medium"
-                >
-                  Renovar anuncio
-                </button>
-              </>
-            )}
-          </li>
-        ))}
+              )}
+
+              {/* Vencido: volver a elegir plan */}
+              {p.status === "expired" && (
+                <div className="mt-2 space-y-3">
+                  <p className="text-xs text-red-300">
+                    Tu anuncio venció{p.expires_at ? ` el ${fmtDate(p.expires_at)}` : ""} y ya no se muestra.
+                    Elige un plan para volver a aparecer.
+                  </p>
+                  <PlanPicker plans={plans} onChoose={create} busy={busy || disabled} currentPlanId={null} />
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
+
+      {/* Mejorar a Destacado estando activa con un plan básico */}
+      {canUpgrade && (
+        upgrading ? (
+          <div className="space-y-3 rounded-xl border border-[#caa24a]/40 p-4">
+            <div className="flex items-center justify-between">
+              <p className="text-sm font-medium text-[#e9c15c]">Mejorar a Destacado</p>
+              <button onClick={() => setUpgrading(false)} className="text-xs text-neutral-400 hover:text-neutral-100">
+                Cancelar
+              </button>
+            </div>
+            <p className="text-xs text-neutral-400">
+              Se crea un anuncio Destacado aparte. Cuando aprobemos su pago quedas destacada por
+              toda su duración; tu plan actual sigue corriendo igual.
+            </p>
+            <PlanPicker plans={featuredPlans} onChoose={create} busy={busy} />
+          </div>
+        ) : (
+          <button
+            onClick={() => setUpgrading(true)}
+            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#caa24a]/50 bg-[#e9c15c]/[0.05] px-4 py-3 text-sm font-medium text-[#e9c15c] hover:border-[#e9c15c]"
+          >
+            <Sparkles size={16} aria-hidden /> Mejorar a Destacado: aparece primero, sello VIP e historias
+          </button>
+        )
+      )}
 
       {publications.length === 0 && (
         <div className="space-y-3">
           <p className="text-sm text-neutral-400">
-            Elige tu plan. Después transfieres y subes el comprobante; el equipo lo
-            aprueba y quedas visible.
+            <strong className="text-neutral-200">Cómo funciona:</strong> 1) eliges tu plan · 2) transfieres
+            el monto · 3) subes la foto del comprobante · 4) el equipo lo aprueba y quedas visible.
           </p>
-          <PlanPicker plans={plans} onChoose={create} busy={disabled} />
+          <PlanPicker plans={plans} onChoose={create} busy={busy || disabled} />
         </div>
       )}
     </div>
@@ -1348,16 +1486,23 @@ function ReceiptForm({ pubId, onUploaded }: { pubId: number; onUploaded: () => v
 
   return (
     <div className="mt-3 space-y-2 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*"
-          onChange={onSelect}
-          disabled={busy}
-        />
-        <span className="text-xs text-neutral-500">JPG/PNG · máx {MAX_RECEIPT_MB} MB</span>
-      </div>
+      {!file && (
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="btn-gold inline-flex cursor-pointer items-center gap-2 rounded-full px-5 py-2.5 font-semibold">
+            <Upload size={16} aria-hidden />
+            Subir foto del comprobante
+            <input
+              ref={inputRef}
+              type="file"
+              accept="image/*"
+              onChange={onSelect}
+              disabled={busy}
+              className="sr-only"
+            />
+          </label>
+          <span className="text-xs text-neutral-500">Captura o foto · JPG/PNG · máx {MAX_RECEIPT_MB} MB</span>
+        </div>
+      )}
 
       {preview && file && (
         <div className="flex items-start gap-3 rounded-lg border border-neutral-800 bg-neutral-950 p-2">
@@ -1371,9 +1516,9 @@ function ReceiptForm({ pubId, onUploaded }: { pubId: number; onUploaded: () => v
               <button
                 onClick={submit}
                 disabled={busy}
-                className="rounded-full bg-pink-600 px-3 py-1 font-medium hover:bg-pink-500 disabled:opacity-50"
+                className="btn-gold rounded-full px-4 py-1.5 font-semibold disabled:opacity-50"
               >
-                {busy ? "Subiendo…" : "Subir comprobante"}
+                {busy ? "Enviando…" : "Enviar comprobante"}
               </button>
               <button
                 onClick={clearSelection}
@@ -1619,7 +1764,7 @@ function VisibilityBanner({
     }
     return (
       <div className="rounded-xl border border-amber-700/50 bg-amber-950/30 px-4 py-3 text-sm text-amber-200">
-        ⏳ Tu perfil aún no es público. Sube tus documentos en{" "}
+        <Hourglass size={15} aria-hidden className="mr-1 inline align-[-3px]" />Tu perfil aún no es público. Sube tus documentos en{" "}
         <strong>Verificación de identidad</strong> para que el admin los apruebe.
       </div>
     );
@@ -1657,17 +1802,17 @@ function VisibilityBanner({
   );
 
   if (activePubs.length > 0) {
-    // El que vence primero define el aviso.
+    // Sigue visible hasta el anuncio que vence ÚLTIMO (p. ej. si mejoró a Destacado).
     const soonest = activePubs.reduce((a, b) =>
-      new Date(a.expires_at!).getTime() < new Date(b.expires_at!).getTime() ? a : b,
+      new Date(a.expires_at!).getTime() > new Date(b.expires_at!).getTime() ? a : b,
     );
     const d = daysLeft(soonest.expires_at)!;
     const date = new Date(soonest.expires_at!).toLocaleDateString("es-CL");
     if (d <= 3) {
       return (
         <div className="rounded-xl border border-amber-600/60 bg-amber-950/30 px-4 py-3 text-sm text-amber-200">
-          ⏰ <strong>Tu anuncio vence {d === 0 ? "hoy" : `en ${d} día${d === 1 ? "" : "s"}`}</strong> ({date}).
-          Sube un nuevo comprobante en <strong>Mis anuncios</strong> para no perder visibilidad.
+          <Clock size={15} aria-hidden className="mr-1 inline align-[-3px]" /><strong>Tu anuncio vence {d === 0 ? "hoy" : `en ${d} día${d === 1 ? "" : "s"}`}</strong> ({date}).
+          Renueva en <a href="#panel-anuncios" className="font-semibold underline">Mis anuncios</a> para no perder visibilidad.
         </div>
       );
     }
@@ -1685,16 +1830,17 @@ function VisibilityBanner({
     return (
       <div className="rounded-xl border border-[#caa24a]/40 bg-[#e9c15c]/[0.06] px-4 py-3 text-sm text-[#e9c15c]">
         <Gift size={15} aria-hidden className="mr-1 inline align-[-3px]" /><strong>Tu período gratis está activo</strong> · tu perfil es visible{" "}
-        <strong>{left}</strong> más, sin pagar. Antes de que termine, elige un plan y
-        sube tu comprobante para seguir visible.
+        <strong>{left}</strong> más, sin pagar. Antes de que termine,{" "}
+        <a href="#panel-anuncios" className="font-semibold underline">elige un plan</a> y sube tu
+        comprobante para seguir visible.
       </div>
     );
   }
 
   return (
     <div className="rounded-xl border border-neutral-700 bg-neutral-900 px-4 py-3 text-sm text-neutral-300">
-      Tu perfil ya no aparece en el listado público. Crea un anuncio activo en{" "}
-      <strong>Mis anuncios</strong> para volver a ser visible.
+      Tu perfil ya no aparece en el listado público.{" "}
+      <a href="#panel-anuncios" className="font-semibold underline">Elige un plan</a> para volver a ser visible.
     </div>
   );
 }
@@ -1750,7 +1896,10 @@ function AvailabilityPanel({
                 <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
               </span>
-              Vencen tu disponibilidad en <strong>~{minutesLeft} min</strong>
+              Tu disponibilidad vence en{" "}
+              <strong>
+                ~{minutesLeft >= 90 ? `${Math.round(minutesLeft / 60)} h` : `${minutesLeft} min`}
+              </strong>
             </p>
           ) : (
             <p className="mt-1 text-xs text-neutral-500">
@@ -1864,8 +2013,9 @@ function StoriesPanel({ publications }: { publications: Publication[] }) {
 
       {!eligible && (
         <div className="mt-3 rounded-lg border border-[#caa24a]/40 bg-[#e9c15c]/[0.06] px-3 py-2.5 text-xs text-[#e9c15c]">
-          <Sparkles size={14} aria-hidden className="mr-1 inline align-[-2px] text-[#e9c15c]" /><strong>Las historias son del plan Destacado.</strong> Mejora tu plan para
-          publicar historias de 24h y aparecer de primera.
+          <Sparkles size={14} aria-hidden className="mr-1 inline align-[-2px] text-[#e9c15c]" /><strong>Las historias son del plan Destacado.</strong>{" "}
+          <a href="#panel-anuncios" className="underline">Mejora tu plan</a> para publicar historias de
+          24h y aparecer de primera.
         </div>
       )}
 

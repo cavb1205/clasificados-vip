@@ -35,3 +35,10 @@ class Command(BaseCommand):
 
         updated = due.update(status=Publication.Status.EXPIRED, updated_at=now)
         self.stdout.write(self.style.SUCCESS(f"{updated} publicación(es) marcada(s) como expirada(s)."))
+
+        # Avisos previos al vencimiento (anuncio y período gratis) en la campana.
+        from apps.publications.reminders import send_publication_reminders, send_trial_reminders
+
+        pubs = send_publication_reminders(now)
+        trials = send_trial_reminders(now)
+        self.stdout.write(f"Avisos de vencimiento: {pubs} anuncio(s), {trials} período(s) gratis.")

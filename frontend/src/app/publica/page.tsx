@@ -39,7 +39,7 @@ export default async function PublicaPage({
         <div className="rounded-xl border border-[#caa24a]/40 bg-[#e9c15c]/[0.06] px-4 py-3 text-center text-sm text-[#e9c15c]">
           <Gift size={15} aria-hidden className="mr-1 inline align-[-2px]" />
           <strong>Vienes con invitación de una modelo.</strong> Al registrarte y verificarte,
-          tú y ella reciben <strong>un mes gratis extra</strong> — además de tu primer mes gratis.
+          tú y ella reciben <strong>días gratis extra</strong>, además de tu primer mes gratis.
         </div>
       )}
       <section className="text-center">

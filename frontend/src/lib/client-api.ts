@@ -327,6 +327,8 @@ export const dashboard = {
     apiFetch("/me/publications/", { method: "POST", body: data }),
   uploadReceipt: (pubId: number, form: FormData) =>
     apiFetch(`/me/publications/${pubId}/receipt/`, { method: "POST", body: form, isForm: true }),
+  updatePublication: (pubId: number, data: Record<string, unknown>) =>
+    apiFetch(`/me/publications/${pubId}/`, { method: "PATCH", body: data }),
   renewPublication: (pubId: number) =>
     apiFetch(`/me/publications/${pubId}/renew/`, { method: "POST" }),
   // Stories propias
@@ -493,7 +495,7 @@ export const dashboard = {
   myReviews: () => apiFetch<MyReview[]>("/me/reviews/"),
   // Historial de pagos de la modelo
   myReceipts: () =>
-    apiFetch<{ id: number; publication_title: string; amount: number | null; status: string; note: string; created_at: string; reviewed_at: string | null }[]>(
+    apiFetch<{ id: number; publication_title: string; plan_name: string; plan_price: number | null; amount: number | null; status: string; note: string; created_at: string; reviewed_at: string | null }[]>(
       "/me/receipts/",
     ),
   // Reseñas recibidas por la modelo (responder/reportar)

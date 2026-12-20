@@ -328,3 +328,145 @@ class RenewAheadTests(_Base):
         # Se sumaron ~30 días al vencimiento previo (no se reseteó a now+30).
         delta = pub.expires_at - old_exp
         self.assertGreater(delta, timedelta(days=29, hours=23))
+
+
+class ReceiptStatusInPanelTests(_Base):
+    """La modelo debe ver el plan, el monto y si su comprobante fue rechazado."""
+
+    def setUp(self):
+        super().setUp()
+        self.plan = SubscriptionPlan.objects.create(name="Básico", price=15000, duration_days=30)
+        self.pub = Publication.objects.create(
+            profile=self.profile, plan=self.plan, title="A",
+            status=Publication.Status.PENDING_PAYMENT,
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(self.user)
+
+    def test_reject_returns_publication_to_draft_and_exposes_reason(self):
+        receipt = PaymentReceipt.objects.create(publication=self.pub)
+        receipt.reject(note="La transferencia no aparece")
+        self.pub.refresh_from_db()
+        self.assertEqual(self.pub.status, Publication.Status.DRAFT)
+
+        data = self.client.get("/api/v1/me/publications/").json()
+        item = (data["results"] if isinstance(data, dict) else data)[0]
+        self.assertEqual(item["plan"]["price"], 15000)
+        self.assertEqual(item["latest_receipt"]["status"], "rejected")
+        self.assertEqual(item["latest_receipt"]["note"], "La transferencia no aparece")
+
+    def test_reject_keeps_pending_if_another_receipt_waits(self):
+        first = PaymentReceipt.objects.create(publication=self.pub)
+        PaymentReceipt.objects.create(publication=self.pub)  # otro aún en revisión
+        first.reject(note="x")
+        self.pub.refresh_from_db()
+        self.assertEqual(self.pub.status, Publication.Status.PENDING_PAYMENT)
+
+    def test_reject_on_live_publication_keeps_it_active(self):
+        self.pub.status = Publication.Status.ACTIVE
+        self.pub.expires_at = timezone.now() + timedelta(days=5)
+        self.pub.save()
+        PaymentReceipt.objects.create(publication=self.pub).reject(note="no")
+        self.pub.refresh_from_db()
+        self.assertEqual(self.pub.status, Publication.Status.ACTIVE)
+
+    def test_pending_receipt_has_no_note_and_history_shows_plan(self):
+        PaymentReceipt.objects.create(publication=self.pub, note="interna")
+        data = self.client.get("/api/v1/me/publications/").json()
+        item = (data["results"] if isinstance(data, dict) else data)[0]
+        self.assertEqual(item["latest_receipt"]["status"], "pending")
+        self.assertEqual(item["latest_receipt"]["note"], "")
+        history = self.client.get("/api/v1/me/receipts/").json()
+        self.assertEqual(history[0]["plan_name"], "Básico")
+        self.assertEqual(history[0]["plan_price"], 15000)
+
+    def test_can_change_plan_of_draft(self):
+        self.pub.status = Publication.Status.DRAFT
+        self.pub.save()
+        other = SubscriptionPlan.objects.create(
+            name="Destacado", price=30000, duration_days=30, includes_featured=True
+        )
+        r = self.client.patch(
+            f"/api/v1/me/publications/{self.pub.pk}/", {"plan_id": other.pk}, format="json"
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["plan"]["name"], "Destacado")
+
+
+class ExpiryReminderTests(_Base):
+    def setUp(self):
+        super().setUp()
+        from apps.notifications.models import Notification
+        from apps.profiles.models import SiteConfig
+
+        self.Notification = Notification
+        cfg = SiteConfig.get()
+        cfg.trial_days = 30
+        cfg.save()
+
+    def _notes(self):
+        return self.Notification.objects.filter(recipient=self.user)
+
+    def test_publication_reminders_3d_then_1d_once_each(self):
+        from apps.publications.reminders import send_publication_reminders
+
+        now = timezone.now()
+        pub = Publication.objects.create(
+            profile=self.profile, title="A", status=Publication.Status.ACTIVE,
+            expires_at=now + timedelta(days=2, hours=12),
+        )
+        self.assertEqual(send_publication_reminders(now), 1)
+        self.assertEqual(send_publication_reminders(now), 0)  # no repite
+        self.assertIn("vence", self._notes().first().title)
+        # A menos de 24 h llega el segundo aviso, una sola vez.
+        later = now + timedelta(days=2)
+        self.assertEqual(send_publication_reminders(later), 1)
+        self.assertEqual(send_publication_reminders(later), 0)
+        # Al renovar (cambia expires_at) los avisos vuelven a aplicar.
+        pub.expires_at = now + timedelta(days=1, hours=1)
+        pub.save()
+        self.assertEqual(send_publication_reminders(now), 1)
+
+    def test_no_reminder_if_far_or_covered_by_longer_publication(self):
+        from apps.publications.reminders import send_publication_reminders
+
+        now = timezone.now()
+        Publication.objects.create(
+            profile=self.profile, title="lejos", status=Publication.Status.ACTIVE,
+            expires_at=now + timedelta(days=10),
+        )
+        Publication.objects.create(
+            profile=self.profile, title="corta", status=Publication.Status.ACTIVE,
+            expires_at=now + timedelta(days=1),
+        )
+        self.assertEqual(send_publication_reminders(now), 0)
+
+    def test_trial_reminder_and_skip_when_paid(self):
+        from apps.publications.reminders import send_trial_reminders
+
+        now = timezone.now()
+        self.profile.verified_at = now - timedelta(days=28)
+        self.profile.save()
+        self.assertEqual(send_trial_reminders(now), 1)
+        self.assertEqual(send_trial_reminders(now), 0)
+        self.assertIn("período gratis", self._notes().first().title)
+
+        self._notes().delete()
+        self.profile.trial_reminder_3d_for = None
+        self.profile.save()
+        Publication.objects.create(
+            profile=self.profile, title="A", status=Publication.Status.ACTIVE,
+            expires_at=now + timedelta(days=20),
+        )
+        self.assertEqual(send_trial_reminders(now), 0)
+
+    def test_command_runs_reminders(self):
+        now = timezone.now()
+        Publication.objects.create(
+            profile=self.profile, title="A", status=Publication.Status.ACTIVE,
+            expires_at=now + timedelta(days=2),
+        )
+        out = StringIO()
+        call_command("expire_publications", stdout=out)
+        self.assertIn("1 anuncio(s)", out.getvalue())
+        self.assertEqual(self._notes().count(), 1)

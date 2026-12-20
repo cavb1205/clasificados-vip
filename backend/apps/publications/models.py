@@ -95,6 +95,11 @@ class Publication(models.Model):
     )
     is_featured = models.BooleanField("destacada", default=False)
     expires_at = models.DateTimeField(null=True, blank=True)
+    # Avisos de vencimiento ya enviados: guardan el `expires_at` al que
+    # correspondían. Si el anuncio se renueva (cambia expires_at), vuelven a
+    # dispararse solos sin tener que resetearlos.
+    expiry_reminder_3d_for = models.DateTimeField(null=True, blank=True, editable=False)
+    expiry_reminder_1d_for = models.DateTimeField(null=True, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -218,6 +223,15 @@ class PaymentReceipt(models.Model):
         if note:
             self.note = note
         self.save(update_fields=["status", "reviewed_by", "reviewed_at", "note"])
+        # Sin otro comprobante en revisión, el anuncio vuelve a "falta el pago":
+        # si quedara en pending_payment, el panel seguiría diciendo "en revisión".
+        pub = Publication.objects.select_for_update().get(pk=self.publication_id)
+        if (
+            pub.status == Publication.Status.PENDING_PAYMENT
+            and not pub.receipts.filter(status=self.Status.PENDING).exists()
+        ):
+            pub.status = Publication.Status.DRAFT
+            pub.save(update_fields=["status", "updated_at"])
         self._notify_owner(
             title="Comprobante rechazado",
             message=note or f"Revisa el comprobante de '{self.publication.title}' y vuelve a subirlo.",

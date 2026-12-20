@@ -25,14 +25,29 @@ class PublicationSerializer(serializers.ModelSerializer):
     )
     # El título es interno (no se muestra públicamente); se autogenera si no viene.
     title = serializers.CharField(required=False, allow_blank=True, max_length=160)
+    # Último comprobante: el panel muestra "en revisión" o "rechazado: motivo".
+    latest_receipt = serializers.SerializerMethodField()
 
     class Meta:
         model = Publication
         fields = [
             "id", "title", "is_featured", "status", "expires_at",
-            "plan", "plan_id", "created_at", "updated_at",
+            "plan", "plan_id", "latest_receipt", "created_at", "updated_at",
         ]
         read_only_fields = ["is_featured", "status", "expires_at", "created_at", "updated_at"]
+
+    def get_latest_receipt(self, obj):
+        # .all() aprovecha el prefetch de la vista (sin una consulta por anuncio).
+        receipts = list(obj.receipts.all())
+        if not receipts:
+            return None
+        r = max(receipts, key=lambda x: (x.created_at, x.pk))
+        return {
+            "status": r.status,
+            "note": r.note if r.status == PaymentReceipt.Status.REJECTED else "",
+            "created_at": r.created_at,
+            "reviewed_at": r.reviewed_at,
+        }
 
     def validate(self, attrs):
         if self.instance and "plan" in attrs and attrs["plan"] != self.instance.plan:

@@ -26,11 +26,24 @@ from .serializers import (
 
 class MyReceiptSerializer(drf_serializers.ModelSerializer):
     publication_title = drf_serializers.CharField(source="publication.title", read_only=True)
+    plan_name = drf_serializers.SerializerMethodField()
+    plan_price = drf_serializers.SerializerMethodField()
 
     class Meta:
         model = PaymentReceipt
-        fields = ["id", "publication_title", "amount", "status", "note",
-                  "created_at", "reviewed_at"]
+        fields = ["id", "publication_title", "plan_name", "plan_price", "amount", "status",
+                  "note", "created_at", "reviewed_at"]
+
+    # El plan del momento del pago (snapshot) prima sobre el plan actual del anuncio.
+    def get_plan_name(self, obj) -> str:
+        if obj.plan_snapshot:
+            return obj.plan_snapshot.get("name", "")
+        return obj.publication.plan.name if obj.publication.plan else ""
+
+    def get_plan_price(self, obj):
+        if obj.plan_snapshot:
+            return obj.plan_snapshot.get("price")
+        return obj.publication.plan.price if obj.publication.plan else None
 
 
 class MyReceiptsView(generics.ListAPIView):
@@ -43,7 +56,7 @@ class MyReceiptsView(generics.ListAPIView):
     def get_queryset(self):
         return (
             PaymentReceipt.objects.filter(publication__profile__user=self.request.user)
-            .select_related("publication").order_by("-created_at")
+            .select_related("publication", "publication__plan").order_by("-created_at")
         )
 
 
@@ -91,7 +104,11 @@ class MyPublicationViewSet(viewsets.ModelViewSet):
         return profile
 
     def get_queryset(self):
-        return Publication.objects.filter(profile__user=self.request.user)
+        return (
+            Publication.objects.filter(profile__user=self.request.user)
+            .select_related("plan")
+            .prefetch_related("receipts")
+        )
 
     def perform_create(self, serializer):
         profile = self._get_profile()

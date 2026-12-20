@@ -6,13 +6,14 @@ import { PartyPopper } from "lucide-react";
 
 /**
  * Programa de referidos: la modelo invita a otras con su link. Cuando la
- * invitada se verifica, ambas reciben un mes gratis. La oferta crece sola.
+ * invitada se verifica, ambas reciben los días gratis configurados (SiteConfig).
  */
 export function ReferralPanel({ code, count, days }: { code: string; count: number; days: number }) {
   const [copied, setCopied] = useState(false);
   const url = `${SITE_URL}/publica?ref=${encodeURIComponent(code)}`;
 
-  const msg = `Te invito a PortalVip Chile, un directorio de perfiles con identidad revisada. Si entras con mi link, tenemos un mes gratis las dos 🎁 ${url}`;
+  const bonus = days === 30 ? "un mes gratis" : `${days} días gratis`;
+  const msg = `Te invito a PortalVip Chile, un directorio de perfiles con identidad revisada. Si entras con mi link, tenemos ${bonus} las dos 🎁 ${url}`;
   const wa = `https://wa.me/?text=${encodeURIComponent(msg)}`;
 
   async function copy() {
