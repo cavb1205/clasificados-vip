@@ -10,9 +10,12 @@ import { PlanPicker } from "@/components/PlanPicker";
 import { SharePanel } from "@/components/SharePanel";
 import { ReferralPanel } from "@/components/ReferralPanel";
 import { MediaReorderGrid } from "@/components/MediaReorderGrid";
+import { AmountToPay, PaymentBox, ReceiptForm } from "@/components/PaymentParts";
+import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
+import { nextStep, type Visibility } from "@/lib/next-step";
 import type { Plan, Region, City, Service, ServiceCategory } from "@/lib/types";
 import { CATEGORY_LABEL } from "@/lib/types";
-import { Ban, Bell, CircleCheck, Clock, CreditCard, Eye, Gift, Hourglass, House, LogOut, Send, Sparkles, Upload } from "lucide-react";
+import { Ban, Bell, CircleCheck, Clock, Eye, Hourglass, House, LogOut, Send, Sparkles } from "lucide-react";
 
 interface LatestVerification {
   id: number;
@@ -47,6 +50,8 @@ interface Profile {
   referrals_count: number;
   referral_bonus_days: number;
   services: Service[];
+  /** Calculada por el backend con la misma regla que el sitio público. */
+  visibility?: Visibility;
 }
 interface Media {
   id: number;
@@ -214,16 +219,10 @@ export default function DashboardPage() {
         ]}
       />
       {msg && <p className="rounded-lg bg-neutral-900 px-4 py-2 text-sm text-pink-400">{msg}</p>}
-      {(!profile || profile.verification_status !== "verified" || publications.length === 0) && (
-        <Link
-          href="/dashboard/inicio"
-          className="flex items-center justify-between gap-3 rounded-xl border border-pink-500/40 bg-pink-600/10 px-4 py-3 text-sm text-pink-200 hover:border-pink-500"
-        >
-          <span><Sparkles size={15} aria-hidden className="mr-1 inline align-[-2px]" /><strong>¿Recién empiezas?</strong> Te guiamos paso a paso para dejar tu perfil listo y visible.</span>
-          <span className="shrink-0 font-medium">Abrir guía →</span>
-        </Link>
-      )}
-      <VisibilityBanner profile={profile} publications={publications} />
+      <NextStepCard
+        step={nextStep(profile, publications, media.length)}
+        showGuideLink={!profile || profile.verification_status !== "verified"}
+      />
       {profile && profile.verification_status === "verified" && (
         <AvailabilityPanel
           availableUntil={profile.available_until}
@@ -1046,23 +1045,23 @@ function MediaManager({
         <MediaReorderGrid photos={photos} onChange={onChange} />
       )}
       {videos.length > 0 && (
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {videos.map((m) => (
             <div
               key={m.id}
               className="group relative overflow-hidden rounded-lg border border-neutral-800"
             >
-              <div className="flex aspect-square items-center justify-center bg-neutral-800 text-xs text-neutral-400">
-                Video
-              </div>
-              <button
-                onClick={() => dashboard.deleteMedia(m.id).then(onChange)}
-                className="absolute right-1 top-1 rounded-full bg-black/70 px-2 py-0.5 text-xs text-red-300"
-                title="Eliminar"
-                aria-label="Eliminar video"
-              >
-                ✕
-              </button>
+              {/* Vista previa: primer fotograma (preload metadata, sin reproducir). */}
+              <video
+                src={`${m.file_url}#t=0.1`}
+                muted
+                playsInline
+                preload="metadata"
+                controls
+                className="aspect-[3/4] w-full bg-black object-cover"
+                aria-label="Tu video"
+              />
+              <ConfirmDeleteButton onConfirm={() => dashboard.deleteMedia(m.id).then(onChange)} label="video" />
             </div>
           ))}
         </div>
@@ -1170,18 +1169,6 @@ function ExpiryLine({ expires }: { expires: string | null }) {
   const tone = d <= 3 ? "text-red-300" : d <= 7 ? "text-amber-300" : "text-emerald-300";
   const txt = d === 0 ? `Vence hoy (${date})` : `Quedan ${d} día${d === 1 ? "" : "s"} · vence el ${date}`;
   return <p className={`mt-1 text-xs font-medium ${tone}`}>{txt}</p>;
-}
-
-/** "Transfiere $15.000" bien visible: lo primero que necesita saber para pagar. */
-function AmountToPay({ plan }: { plan: Plan | null | undefined }) {
-  if (!plan) return null;
-  return (
-    <p className="mt-3 text-sm text-neutral-300">
-      Monto a transferir:{" "}
-      <strong className="text-lg text-[#e9c15c]">{CLP_FMT.format(plan.price)}</strong>
-      <span className="text-neutral-500"> · {plan.name}, {plan.duration_days} días</span>
-    </p>
-  );
 }
 
 /** Aviso de comprobante rechazado con el motivo que dejó el equipo. */
@@ -1404,139 +1391,6 @@ function PublicationManager({
   );
 }
 
-/** Caja con los datos de pago configurados por el admin. */
-function PaymentBox({ info }: { info: string }) {
-  if (!info.trim()) return null;
-  return (
-    <div className="mt-3 rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-xs">
-      <p className="mb-1 font-semibold text-neutral-300"><CreditCard size={15} aria-hidden className="mr-1 inline align-[-3px]" />Datos para tu transferencia</p>
-      <p className="whitespace-pre-line text-neutral-400">{info}</p>
-    </div>
-  );
-}
-
-const MAX_RECEIPT_MB = 5;
-
-function ReceiptForm({ pubId, onUploaded }: { pubId: number; onUploaded: () => void }) {
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    return () => {
-      if (preview) URL.revokeObjectURL(preview);
-    };
-  }, [preview]);
-
-  function onSelect(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0] ?? null;
-    setErr("");
-    if (preview) URL.revokeObjectURL(preview);
-
-    if (!f) {
-      setFile(null);
-      setPreview(null);
-      return;
-    }
-    if (!f.type.startsWith("image/")) {
-      setErr("El comprobante debe ser una imagen (JPG/PNG).");
-      setFile(null);
-      setPreview(null);
-      if (inputRef.current) inputRef.current.value = "";
-      return;
-    }
-    if (f.size > MAX_RECEIPT_MB * 1024 * 1024) {
-      setErr(`Imagen muy grande (máx ${MAX_RECEIPT_MB} MB).`);
-      setFile(null);
-      setPreview(null);
-      if (inputRef.current) inputRef.current.value = "";
-      return;
-    }
-    setFile(f);
-    setPreview(URL.createObjectURL(f));
-  }
-
-  function clearSelection() {
-    if (preview) URL.revokeObjectURL(preview);
-    setFile(null);
-    setPreview(null);
-    setErr("");
-    if (inputRef.current) inputRef.current.value = "";
-  }
-
-  async function submit() {
-    if (!file) return;
-    setBusy(true);
-    setErr("");
-    try {
-      const fd = new FormData();
-      fd.append("image", file);
-      await dashboard.uploadReceipt(pubId, fd);
-      clearSelection();
-      toast("Comprobante enviado · el equipo lo revisará");
-      onUploaded();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Error al subir");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="mt-3 space-y-2 text-sm">
-      {!file && (
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="btn-gold inline-flex cursor-pointer items-center gap-2 rounded-full px-5 py-2.5 font-semibold">
-            <Upload size={16} aria-hidden />
-            Subir foto del comprobante
-            <input
-              ref={inputRef}
-              type="file"
-              accept="image/*"
-              onChange={onSelect}
-              disabled={busy}
-              className="sr-only"
-            />
-          </label>
-          <span className="text-xs text-neutral-500">Captura o foto · JPG/PNG · máx {MAX_RECEIPT_MB} MB</span>
-        </div>
-      )}
-
-      {preview && file && (
-        <div className="flex items-start gap-3 rounded-lg border border-neutral-800 bg-neutral-950 p-2">
-          {/* preview local */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={preview} alt="comprobante" className="h-24 w-24 rounded object-cover" />
-          <div className="flex-1 text-xs">
-            <p className="font-medium text-neutral-200">{file.name}</p>
-            <p className="text-neutral-500">{(file.size / 1024).toFixed(0)} KB</p>
-            <div className="mt-2 flex gap-2">
-              <button
-                onClick={submit}
-                disabled={busy}
-                className="btn-gold rounded-full px-4 py-1.5 font-semibold disabled:opacity-50"
-              >
-                {busy ? "Enviando…" : "Enviar comprobante"}
-              </button>
-              <button
-                onClick={clearSelection}
-                disabled={busy}
-                className="rounded-full border border-neutral-700 px-3 py-1 text-neutral-400 hover:text-neutral-100"
-              >
-                Quitar
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {err && <p className="text-red-400">{err}</p>}
-    </div>
-  );
-}
-
 interface UINotification {
   id: number;
   kind: string;
@@ -1736,112 +1590,39 @@ function TagSelector({
   );
 }
 
-function VisibilityBanner({
-  profile,
-  publications,
-}: {
-  profile: Profile | null;
-  publications: Publication[];
-}) {
-  if (!profile) {
-    return (
-      <div className="rounded-xl border border-amber-700/50 bg-amber-950/30 px-4 py-3 text-sm text-amber-200">
-        Crea tu perfil para empezar. Tras llenarlo, sube tus documentos KYC y
-        publica tu primer anuncio.
-      </div>
-    );
-  }
+const TONE: Record<string, { box: string; Icon: typeof CircleCheck }> = {
+  ok: { box: "border-emerald-700/50 bg-emerald-950/30 text-emerald-100", Icon: CircleCheck },
+  info: { box: "border-sky-700/50 bg-sky-950/30 text-sky-100", Icon: Hourglass },
+  warn: { box: "border-[#caa24a]/50 bg-[#e9c15c]/[0.06] text-[#f3e3b5]", Icon: Clock },
+  danger: { box: "border-red-700/60 bg-red-950/40 text-red-100", Icon: Ban },
+};
 
-  if (profile.verification_status === "pending") {
-    if (profile.pending_verification) {
-      return (
-        <div className="rounded-xl border border-sky-700/50 bg-sky-950/30 px-4 py-3 text-sm text-sky-200">
-          <Send size={15} aria-hidden className="mr-1 inline align-[-3px]" /><strong>Documentos en revisión.</strong> El admin los está validando;
-          te avisaremos por notificación cuando se apruebe. Esto puede tardar
-          unas horas.
-        </div>
-      );
-    }
-    return (
-      <div className="rounded-xl border border-amber-700/50 bg-amber-950/30 px-4 py-3 text-sm text-amber-200">
-        <Hourglass size={15} aria-hidden className="mr-1 inline align-[-3px]" />Tu perfil aún no es público. Sube tus documentos en{" "}
-        <strong>Verificación de identidad</strong> para que el admin los apruebe.
-      </div>
-    );
-  }
-
-  if (profile.verification_status === "rejected") {
-    const reason = profile.latest_verification?.rejection_reason?.trim();
-    return (
-      <div className="rounded-xl border border-red-700/50 bg-red-950/30 px-4 py-3 text-sm text-red-200">
-        <p className="font-semibold"><Ban size={15} aria-hidden className="mr-1 inline align-[-3px]" />Tu verificación fue rechazada</p>
-        {reason ? (
-          <p className="mt-1">
-            <span className="text-red-300/80">Motivo del admin: </span>
-            {reason}
-          </p>
-        ) : (
-          <p className="mt-1 text-red-300/80">
-            El admin no dejó un motivo específico.
-          </p>
-        )}
-        <p className="mt-2">
-          Corrige lo indicado y vuelve a enviar tus documentos desde{" "}
-          <strong>Verificación de identidad</strong>.
-        </p>
-      </div>
-    );
-  }
-
-  // Verificado: revisar trial y publicación activa.
-  const now = new Date().getTime();
-  const trialEnds = profile.trial_ends_at ? new Date(profile.trial_ends_at).getTime() : 0;
-  const inTrial = trialEnds > now;
-  const activePubs = publications.filter(
-    (p) => p.status === "active" && p.expires_at && new Date(p.expires_at).getTime() > now,
-  );
-
-  if (activePubs.length > 0) {
-    // Sigue visible hasta el anuncio que vence ÚLTIMO (p. ej. si mejoró a Destacado).
-    const soonest = activePubs.reduce((a, b) =>
-      new Date(a.expires_at!).getTime() > new Date(b.expires_at!).getTime() ? a : b,
-    );
-    const d = daysLeft(soonest.expires_at)!;
-    const date = new Date(soonest.expires_at!).toLocaleDateString("es-CL");
-    if (d <= 3) {
-      return (
-        <div className="rounded-xl border border-amber-600/60 bg-amber-950/30 px-4 py-3 text-sm text-amber-200">
-          <Clock size={15} aria-hidden className="mr-1 inline align-[-3px]" /><strong>Tu anuncio vence {d === 0 ? "hoy" : `en ${d} día${d === 1 ? "" : "s"}`}</strong> ({date}).
-          Renueva en <a href="#panel-anuncios" className="font-semibold underline">Mis anuncios</a> para no perder visibilidad.
-        </div>
-      );
-    }
-    return (
-      <div className="rounded-xl border border-emerald-700/50 bg-emerald-950/30 px-4 py-3 text-sm text-emerald-200">
-        <CircleCheck size={15} aria-hidden className="mr-1 inline align-[-3px]" /><strong>Tu anuncio está activo y visible.</strong> Quedan{" "}
-        <strong>{d} días</strong> · vence el {date}.
-      </div>
-    );
-  }
-
-  if (inTrial) {
-    const hoursLeft = Math.ceil((trialEnds - now) / 3_600_000);
-    const left = hoursLeft > 48 ? `${Math.ceil(hoursLeft / 24)} días` : `${hoursLeft} h`;
-    return (
-      <div className="rounded-xl border border-[#caa24a]/40 bg-[#e9c15c]/[0.06] px-4 py-3 text-sm text-[#e9c15c]">
-        <Gift size={15} aria-hidden className="mr-1 inline align-[-3px]" /><strong>Tu período gratis está activo</strong> · tu perfil es visible{" "}
-        <strong>{left}</strong> más, sin pagar. Antes de que termine,{" "}
-        <a href="#panel-anuncios" className="font-semibold underline">elige un plan</a> y sube tu
-        comprobante para seguir visible.
-      </div>
-    );
-  }
-
+/** La acción más importante ahora mismo, según su estado (ver lib/next-step). */
+function NextStepCard({ step, showGuideLink }: { step: ReturnType<typeof nextStep>; showGuideLink: boolean }) {
+  const { box, Icon } = TONE[step.tone];
   return (
-    <div className="rounded-xl border border-neutral-700 bg-neutral-900 px-4 py-3 text-sm text-neutral-300">
-      Tu perfil ya no aparece en el listado público.{" "}
-      <a href="#panel-anuncios" className="font-semibold underline">Elige un plan</a> para volver a ser visible.
-    </div>
+    <section aria-label="Tu próximo paso" className={`rounded-2xl border p-4 sm:p-5 ${box}`}>
+      <p className="text-[11px] font-semibold uppercase tracking-wider opacity-70">Tu próximo paso</p>
+      <p className="mt-1 flex items-start gap-2 text-lg font-semibold leading-snug">
+        <Icon size={20} aria-hidden className="mt-0.5 shrink-0" />
+        {step.title}
+      </p>
+      <p className="mt-1 text-sm opacity-90">{step.body}</p>
+      {(step.cta || (showGuideLink && step.guide)) && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          {step.cta && (
+            <a href={step.cta.href} className="btn-gold rounded-full px-5 py-2 text-sm font-semibold">
+              {step.cta.label}
+            </a>
+          )}
+          {showGuideLink && step.guide && (
+            <Link href="/dashboard/inicio" className="text-sm underline underline-offset-2 opacity-90 hover:opacity-100">
+              o sigue la guía paso a paso
+            </Link>
+          )}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -2036,15 +1817,13 @@ function StoriesPanel({ publications }: { publications: Publication[] }) {
                   <video src={s.file_url} className="h-24 w-24 object-cover" muted />
                 )}
               </div>
-              <button
-                onClick={async () => {
+              <ConfirmDeleteButton
+                onConfirm={async () => {
                   await dashboard.deleteStory(s.id);
                   reload();
                 }}
-                className="absolute -right-1 -top-1 rounded-full bg-black/80 px-1.5 py-0.5 text-xs text-red-300"
-              >
-                ✕
-              </button>
+                label="historia"
+              />
               <p className="mt-1 text-center text-[10px] text-neutral-500">
                 {Math.round(
                   (new Date(s.expires_at).getTime() - new Date().getTime()) / 3_600_000,

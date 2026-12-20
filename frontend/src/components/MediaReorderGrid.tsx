@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { dashboard } from "@/lib/client-api";
+import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 
 export interface ReorderableMedia {
   id: number;
@@ -170,16 +171,11 @@ export function MediaReorderGrid({ photos, onChange }: MediaReorderGridProps) {
                   ↓
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={() => remove(item.id)}
+              <ConfirmDeleteButton
+                onConfirm={() => remove(item.id)}
                 disabled={busy}
-                className="absolute right-1 top-1 rounded-full bg-black/70 px-2 py-0.5 text-xs text-red-300 disabled:opacity-40"
-                title="Eliminar"
-                aria-label={`Eliminar foto ${index + 1}`}
-              >
-                ✕
-              </button>
+                label={`foto ${index + 1}`}
+              />
             </div>
           );
         })}

@@ -64,6 +64,7 @@ class ModelProfileSerializer(serializers.ModelSerializer):
     )
 
     trial_ends_at = serializers.SerializerMethodField()
+    visibility = serializers.SerializerMethodField()
     pending_verification = serializers.SerializerMethodField()
     latest_verification = serializers.SerializerMethodField()
     avatar = serializers.SerializerMethodField()
@@ -79,7 +80,7 @@ class ModelProfileSerializer(serializers.ModelSerializer):
             "services", "service_ids", "base_rate", "avatar",
             "city", "city_id",
             "whatsapp", "telegram",
-            "verification_status", "verified_at", "trial_ends_at",
+            "verification_status", "verified_at", "trial_ends_at", "visibility",
             "pending_verification", "latest_verification",
             "available_until",
             "referral_code", "referrals_count", "referral_bonus_days", "referred_by_code",
@@ -147,6 +148,46 @@ class ModelProfileSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         url = reverse("api:profiles:my-profile-avatar-file")
         return request.build_absolute_uri(url) if request else url
+
+    def get_visibility(self, obj) -> dict:
+        """¿Aparece hoy en el sitio, hasta cuándo y por qué?
+
+        `visible` sale de la MISMA consulta que usa el portal público
+        (`publicly_visible`), para que el panel nunca contradiga al sitio.
+        `until` es la fecha más lejana entre período gratis, bono de referidos
+        y anuncios activos; `reason` dice cuál de ellas la sostiene.
+        """
+        from django.utils import timezone
+
+        from apps.publications.models import Publication
+
+        if obj.is_suspended:
+            return {"visible": False, "reason": "suspended", "until": None,
+                    "suspension_reason": obj.suspension_reason}
+        if obj.verification_status != ModelProfile.VerificationStatus.VERIFIED:
+            return {"visible": False, "reason": "unverified", "until": None}
+        visible = ModelProfile.objects.publicly_visible().filter(pk=obj.pk).exists()
+        now = timezone.now()
+        candidates = []
+        trial_end = self.get_trial_ends_at(obj)
+        if trial_end and trial_end > now:
+            candidates.append((trial_end, "trial"))
+        if obj.referral_bonus_until and obj.referral_bonus_until > now:
+            candidates.append((obj.referral_bonus_until, "referral"))
+        last_pub = (
+            Publication.objects.filter(
+                profile=obj, status=Publication.Status.ACTIVE, expires_at__gt=now
+            )
+            .order_by("-expires_at")
+            .values_list("expires_at", flat=True)
+            .first()
+        )
+        if last_pub:
+            candidates.append((last_pub, "publication"))
+        if not visible or not candidates:
+            return {"visible": False, "reason": "none", "until": None}
+        until, reason = max(candidates, key=lambda c: c[0])
+        return {"visible": True, "reason": reason, "until": until}
 
     def get_trial_ends_at(self, obj):
         if not obj.verified_at:

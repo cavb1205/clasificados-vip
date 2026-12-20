@@ -7,8 +7,9 @@ import { useRouter } from "next/navigation";
 import { auth, dashboard } from "@/lib/client-api";
 import { toast } from "@/components/Toaster";
 import { PlanPicker } from "@/components/PlanPicker";
+import { AmountToPay, PaymentBox, ReceiptForm } from "@/components/PaymentParts";
 import type { Plan } from "@/lib/types";
-import { Ban, CircleCheck, CreditCard, Send, Video } from "lucide-react";
+import { Ban, CircleCheck, Send, Video } from "lucide-react";
 
 const MAX_IMG_MB = 10;
 const MAX_VIDEO_MB = 50;
@@ -29,7 +30,13 @@ interface ProfileLite {
 }
 interface Opt { id: number; name: string; slug: string }
 interface MediaItem { id: number; media_type: "photo" | "video"; file_url: string }
-interface Pub { id: number; title: string; status: string }
+interface Pub {
+  id: number;
+  title: string;
+  status: string;
+  plan?: Plan | null;
+  latest_receipt?: { status: string; note: string; created_at: string } | null;
+}
 
 const STEPS = ["Bienvenida", "Tu perfil", "Tu identidad", "Tus fotos", "Tu anuncio", "¡Listo!"];
 
@@ -78,7 +85,8 @@ export default function OnboardingWizard() {
         if (!p || !p.stage_name) setStep(1);
         else if (!p.latest_verification) setStep(2);
         else if (!p.avatar && m.filter((x) => x.media_type === "photo").length === 0) setStep(3);
-        else if (pub.length === 0) setStep(4);
+        // Sin anuncio pagado o en revisión → paso del anuncio (ahí puede pagar).
+        else if (!pub.some((x) => x.status === "active" || x.status === "pending_payment")) setStep(4);
         else setStep(0);
         setReady(true);
       })
@@ -436,7 +444,8 @@ function PhotosStep({ avatar, photos, onChange, onNext }: { avatar: string | nul
 function AdStep({ plans, pubs, onChange, onNext }: { plans: Plan[]; pubs: Pub[]; onChange: () => void; onNext: () => void }) {
   const [busy, setBusy] = useState(false);
   const [payInfo, setPayInfo] = useState("");
-  const existing = pubs[0];
+  // Un anuncio vencido no cuenta: se vuelve a elegir plan.
+  const existing = pubs.find((p) => p.status !== "expired");
 
   useEffect(() => {
     dashboard.paymentInfo().then((d) => setPayInfo(d.payment_instructions)).catch(() => {});
@@ -457,14 +466,36 @@ function AdStep({ plans, pubs, onChange, onNext }: { plans: Plan[]; pubs: Pub[];
     <Card title="Tu anuncio" intro="Elige tu plan y crea tu anuncio. Luego transfieres y subes el comprobante; el equipo lo aprueba y quedas visible.">
       {existing ? (
         <div className="space-y-3">
-          <div className="rounded-xl border border-emerald-700/50 bg-emerald-950/30 p-4 text-sm text-emerald-200">
-            <CircleCheck size={15} aria-hidden className="mr-1 inline align-[-3px]" />¡Anuncio creado! Ahora <strong>transfiere</strong> y sube tu <strong>comprobante</strong> desde tu panel para activarlo.
-          </div>
-          {payInfo.trim() && (
-            <div className="rounded-lg border border-neutral-700 bg-neutral-950 p-3 text-xs">
-              <p className="mb-1 font-semibold text-neutral-300"><CreditCard size={15} aria-hidden className="mr-1 inline align-[-3px]" />Datos para tu transferencia</p>
-              <p className="whitespace-pre-line text-neutral-400">{payInfo}</p>
+          {existing.status === "pending_payment" ? (
+            <div className="rounded-xl border border-sky-700/50 bg-sky-950/30 p-4 text-sm text-sky-200">
+              <CircleCheck size={15} aria-hidden className="mr-1 inline align-[-3px]" />
+              <strong>Recibimos tu comprobante.</strong> El equipo lo está revisando; te avisaremos en la
+              campana apenas tu anuncio quede activo.
             </div>
+          ) : existing.status === "active" ? (
+            <div className="rounded-xl border border-emerald-700/50 bg-emerald-950/30 p-4 text-sm text-emerald-200">
+              <CircleCheck size={15} aria-hidden className="mr-1 inline align-[-3px]" />
+              <strong>Tu anuncio ya está activo.</strong>
+            </div>
+          ) : (
+            <>
+              {existing.latest_receipt?.status === "rejected" ? (
+                <div className="rounded-xl border border-red-700/50 bg-red-950/30 p-4 text-sm text-red-200">
+                  <Ban size={15} aria-hidden className="mr-1 inline align-[-3px]" />
+                  <strong>Tu comprobante fue rechazado.</strong>{" "}
+                  {existing.latest_receipt.note || "Revisa el monto y vuelve a subirlo."}
+                </div>
+              ) : (
+                <div className="rounded-xl border border-emerald-700/50 bg-emerald-950/30 p-4 text-sm text-emerald-200">
+                  <CircleCheck size={15} aria-hidden className="mr-1 inline align-[-3px]" />
+                  <strong>¡Plan elegido!</strong> Último paso: transfiere el monto y sube aquí la foto o
+                  captura del comprobante.
+                </div>
+              )}
+              <AmountToPay plan={existing.plan} />
+              <PaymentBox info={payInfo} />
+              <ReceiptForm pubId={existing.id} onUploaded={onChange} />
+            </>
           )}
         </div>
       ) : (

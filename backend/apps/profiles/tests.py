@@ -678,3 +678,70 @@ class ReferralTests(APITestCase):
             referral_bonus_until=timezone.now() + timedelta(days=10),
         )
         self.assertIn(p, ModelProfile.objects.publicly_visible())
+
+
+class MyVisibilityTests(APITestCase):
+    """El panel recibe la visibilidad calculada con la misma regla que el sitio."""
+
+    def setUp(self):
+        from .models import SiteConfig
+
+        cfg = SiteConfig.get()
+        cfg.trial_days = 30
+        cfg.save()
+        self.user = User.objects.create_user(
+            username="v", email="v@example.com", password="x", role="model"
+        )
+        self.profile = ModelProfile.objects.create(
+            user=self.user, stage_name="Vera", age=25,
+            verification_status=ModelProfile.VerificationStatus.VERIFIED,
+            verified_at=timezone.now() - timedelta(days=40),
+        )
+        self.client.force_authenticate(self.user)
+
+    def _vis(self):
+        resp = self.client.get("/api/v1/me/profile/")
+        data = resp.data["results"] if isinstance(resp.data, dict) and "results" in resp.data else resp.data
+        return data[0]["visibility"]
+
+    def test_trial_over_and_no_ad_is_not_visible(self):
+        self.assertEqual(self._vis(), {"visible": False, "reason": "none", "until": None})
+
+    def test_referral_bonus_counts(self):
+        self.profile.referral_bonus_until = timezone.now() + timedelta(days=10)
+        self.profile.save()
+        vis = self._vis()
+        self.assertTrue(vis["visible"])
+        self.assertEqual(vis["reason"], "referral")
+
+    def test_longest_active_publication_wins(self):
+        now = timezone.now()
+        for days in (3, 20):
+            Publication.objects.create(
+                profile=self.profile, title="A", status=Publication.Status.ACTIVE,
+                expires_at=now + timedelta(days=days),
+            )
+        vis = self._vis()
+        self.assertTrue(vis["visible"])
+        self.assertEqual(vis["reason"], "publication")
+        self.assertGreater(vis["until"], now + timedelta(days=19))
+
+    def test_suspended_overrides_everything(self):
+        Publication.objects.create(
+            profile=self.profile, title="A", status=Publication.Status.ACTIVE,
+            expires_at=timezone.now() + timedelta(days=5),
+        )
+        self.profile.is_suspended = True
+        self.profile.suspension_reason = "Fotos no corresponden"
+        self.profile.save()
+        vis = self._vis()
+        self.assertFalse(vis["visible"])
+        self.assertEqual(vis["reason"], "suspended")
+        self.assertEqual(vis["suspension_reason"], "Fotos no corresponden")
+
+    def test_trial_reason(self):
+        self.profile.verified_at = timezone.now() - timedelta(days=2)
+        self.profile.save()
+        vis = self._vis()
+        self.assertTrue(vis["visible"])
+        self.assertEqual(vis["reason"], "trial")
